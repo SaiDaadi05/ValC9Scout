@@ -158,7 +158,7 @@ vite.config.ts.timestamp-*
 
 # ---- Sky's The Limit 2026 hackathon data: licensed, must never be committed ----
 stl-hackathon-2026-grid-starter/
-data/
+/data/
 *.zst
 *.jsonl
 *.zip

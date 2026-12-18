@@ -18,6 +18,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - name: Data API is reachable (answers "missing" without local data)
+        run: |
+          npx next start -p 3000 &
+          for i in $(seq 1 30); do curl -s localhost:3000 >/dev/null && break; sleep 1; done
+          curl -s localhost:3000/api/data/index.json | tee /tmp/api.txt
+          grep -q '"missing"' /tmp/api.txt
 
   pipeline:
     runs-on: ubuntu-latest
