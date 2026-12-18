@@ -155,3 +155,19 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# ---- Sky's The Limit 2026 hackathon data: licensed, must never be committed ----
+stl-hackathon-2026-grid-starter/
+data/
+*.zst
+*.jsonl
+*.zip
+*.parquet
+*.sqlite
+*.duckdb
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+__pycache__/

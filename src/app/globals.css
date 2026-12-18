@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), sans-serif;
+}
+
+html,
+body {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.t {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+.t th,
+.t td {
+  border-bottom: 1px solid #e5e7eb;
+  padding: 9px 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+.t thead th {
+  color: #64748b;
+  font-weight: 500;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.t tbody tr:last-child td,
+.t tbody tr:last-child th {
+  border-bottom: none;
+}
+.t tbody tr:hover {
+  background: #f8fafc;
+}
+
+input[type="range"] {
+  accent-color: #0f766e;
+}
+
+@media print {
+  aside,
+  button {
+    display: none !important;
+  }
+  main {
+    width: 100%;
+  }
+}
