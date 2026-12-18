@@ -72,8 +72,8 @@ export function Chip({ children, color = "#4338CA", tint = "#EEF2FF", solid = fa
 export function Bar({ value, max = 1, color, width = 72, height = 8, label }: { value: number; max?: number; color: string; width?: number | string; height?: number; label?: ReactNode }) {
   const w = Math.max(0, Math.min(1, max ? value / max : 0));
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex-none rounded-full bg-slate-200" style={{ width, height }}>
+    <div className={`flex items-center gap-2 ${typeof width === "string" ? "w-full min-w-0" : ""}`}>
+      <div className={`rounded-full bg-slate-200 ${typeof width === "string" ? "min-w-0 flex-1" : "flex-none"}`} style={{ width: typeof width === "string" ? undefined : width, height }}>
         <div className="rounded-full" style={{ width: `${w * 100}%`, height, background: color }} />
       </div>
       {label !== undefined && <span className="whitespace-nowrap tabular-nums">{label}</span>}

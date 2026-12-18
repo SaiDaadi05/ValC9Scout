@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useIndex, useLeague, useTeam } from "@/lib/useData";
 import type { Index, League, TeamProfile } from "@/lib/types";
 
@@ -28,13 +28,9 @@ function stored(key: string, fallback: string) {
 }
 
 export function MatchProvider({ children }: { children: React.ReactNode }) {
-  const [usId, setUsId] = useState(DEFAULT_US);
-  const [themId, setThemId] = useState(DEFAULT_THEM);
-  useEffect(() => {
-    // Restore the last matchup after hydration so server and client render the same first frame.
-    setUsId(stored("scout.us", DEFAULT_US));
-    setThemId(stored("scout.them", DEFAULT_THEM));
-  }, []);
+  // Restore the last matchup chosen on this device.
+  const [usId, setUsId] = useState(() => stored("scout.us", DEFAULT_US));
+  const [themId, setThemId] = useState(() => stored("scout.them", DEFAULT_THEM));
   const setUs = useCallback((id: string) => {
     setUsId(id);
     window.localStorage.setItem("scout.us", id);

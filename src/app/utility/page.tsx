@@ -37,12 +37,13 @@ function Lab({ them, us, league }: { them: TeamProfile; us: TeamProfile; league:
   const map = mapsForAgent.find(([m]) => m === mapSel)?.[0] ?? mapsForAgent[0]?.[0];
   const ults = them.abilities.filter((a) => a.slot === "ULTIMATE").sort((a, b) => b.casts - a.casts);
   const lgPer = (r: AbilityRow) => league?.abilityPerRound[`${r.agent}|${r.ability}|${r.slot}`] ?? null;
-  const castPts = useMemo(() => {
-    if (!map || !sel) return { pts: [], lines: [] as Line[] };
-    const cs = them.spatial[map].casts.filter((c) => c[5] === agent && c[4] === sel.ability && (side === "both" || (side === "attacker" ? c[3] === 0 : c[3] === 1)));
+  const selAbility = sel?.ability;
+  const castPts = (() => {
+    if (!map || !selAbility) return { pts: [], lines: [] as Line[] };
+    const cs = them.spatial[map].casts.filter((c) => c[5] === agent && c[4] === selAbility && (side === "both" || (side === "attacker" ? c[3] === 0 : c[3] === 1)));
     const lines: Line[] = cs.slice(0, 220).filter((c) => c[8]).map((c) => ({ a: [c[0], c[1]] as [number, number], b: [c[0] + c[8]![0] * 0.045, c[1] + c[8]![1] * 0.045] as [number, number], color: c[3] === 0 ? "#EA580C" : "#2563EB", width: 2, arrow: true }));
     return { pts: cs.map((c) => ({ u: c[0], v: c[1], r: 5, color: c[3] === 0 ? "#EA580C" : "#2563EB", title: `${them.names[c[6]] ?? ""} ${c[2]}s` })), lines };
-  }, [them, map, agent, sel, side]);
+  })();
 
   return (
     <>
