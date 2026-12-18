@@ -47,7 +47,7 @@ function HeatCanvas({ layer }: { layer: Layer }) {
     const S = 360;
     c.width = S;
     c.height = S;
-    const ctx = c.getContext("2d");
+    const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     ctx.clearRect(0, 0, S, S);
     const rad = Math.max(7, Math.min(16, 900 / Math.sqrt(layer.points.length + 1)));

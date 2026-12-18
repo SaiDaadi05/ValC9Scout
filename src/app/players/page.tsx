@@ -3,16 +3,21 @@
 import { StepPage } from "@/components/StepPage";
 import { Bar, Callout, Card, Chip, SectionTitle } from "@/components/ui";
 import { agentColor, AGENT_ROLE, num, pct, SLOT_KEY, title } from "@/lib/format";
-import type { Player, TeamProfile } from "@/lib/types";
+import type { League, Player, TeamProfile } from "@/lib/types";
 
 const SKY = "#0284C7";
 
 export default function PlayersPage() {
   return (
     <StepPage n={7} title={({ them }) => `${them.team.name} players to watch`}>
-      {({ them }) => <Players them={them} />}
+      {({ them, league }) => <Players them={them} league={league} />}
     </StepPage>
   );
+}
+
+function pctLabel(p: number) {
+  if (p >= 0.5) return `Top ${Math.max(1, Math.round((1 - p) * 100))}% of league`;
+  return `Bottom ${Math.max(1, Math.round(p * 100))}% of league`;
 }
 
 function role(p: Player) {
@@ -31,18 +36,26 @@ function scoutNote(p: Player, team: Player[]): string {
   return `Steady ${role(p).toLowerCase()} with ${p.kast ? pct(p.kast) : "–"} KAST.`;
 }
 
-function Players({ them }: { them: TeamProfile }) {
+function percentile(dist: number[] | undefined, v: number) {
+  if (!dist || !dist.length) return null;
+  let n = 0;
+  for (const x of dist) if (x <= v) n++;
+  return n / dist.length;
+}
+
+function Players({ them, league }: { them: TeamProfile; league: League | undefined }) {
   const ps = them.players.slice(0, 6);
   const max = (k: (p: Player) => number) => Math.max(...ps.map(k), 0.0001);
-  const rows: { label: string; get: (p: Player) => number; fmt: (v: number) => string; color: string }[] = [
-    { label: "Kills / round", get: (p) => p.kpr, fmt: (v) => v.toFixed(2), color: "#16A34A" },
-    { label: "Damage / round", get: (p) => p.adr, fmt: (v) => v.toFixed(0), color: "#0EA5E9" },
-    { label: "KAST", get: (p) => p.kast, fmt: (v) => pct(v), color: "#6366F1" },
-    { label: "Headshot %", get: (p) => p.hs, fmt: (v) => pct(v), color: "#DB2777" },
-    { label: "Opening kills / round", get: (p) => p.fkpr, fmt: (v) => v.toFixed(2), color: "#F59E0B" },
-    { label: "Opening deaths / round", get: (p) => p.fdpr, fmt: (v) => v.toFixed(2), color: "#EF4444" },
-    { label: "Utility / round", get: (p) => p.utilPr, fmt: (v) => v.toFixed(1), color: "#A855F7" },
+  const rows: { key: string; label: string; get: (p: Player) => number; fmt: (v: number) => string; color: string }[] = [
+    { key: "kpr", label: "Kills / round", get: (p) => p.kpr, fmt: (v) => v.toFixed(2), color: "#16A34A" },
+    { key: "adr", label: "Damage / round", get: (p) => p.adr, fmt: (v) => v.toFixed(0), color: "#0EA5E9" },
+    { key: "kast", label: "KAST", get: (p) => p.kast, fmt: (v) => pct(v), color: "#6366F1" },
+    { key: "hs", label: "Headshot %", get: (p) => p.hs, fmt: (v) => pct(v), color: "#DB2777" },
+    { key: "fkpr", label: "Opening kills / round", get: (p) => p.fkpr, fmt: (v) => v.toFixed(2), color: "#F59E0B" },
+    { key: "fdpr", label: "Opening deaths / round", get: (p) => p.fdpr, fmt: (v) => v.toFixed(2), color: "#EF4444" },
+    { key: "utilPr", label: "Utility / round", get: (p) => p.utilPr, fmt: (v) => v.toFixed(1), color: "#A855F7" },
   ];
+  const dist = league?.players;
   return (
     <>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -73,14 +86,18 @@ function Players({ them }: { them: TeamProfile }) {
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
-                {rows.map((r) => (
-                  <div key={r.label} className="flex flex-col gap-0.5">
-                    <span className="flex justify-between text-slate-500">
-                      {r.label} <b className="text-slate-900 tabular-nums">{r.fmt(r.get(p))}</b>
-                    </span>
-                    <Bar value={r.get(p)} max={max(r.get)} color={r.color} width="100%" height={6} />
-                  </div>
-                ))}
+                {rows.map((r) => {
+                  const pc = percentile(dist?.[r.key], r.get(p));
+                  return (
+                    <div key={r.label} className="flex flex-col gap-0.5" title={pc !== null ? `Higher than ${pct(pc)} of league players` : undefined}>
+                      <span className="flex justify-between text-slate-500">
+                        {r.label} <b className="text-slate-900 tabular-nums">{r.fmt(r.get(p))}</b>
+                      </span>
+                      <Bar value={pc ?? r.get(p)} max={pc !== null ? 1 : max(r.get)} color={r.color} width="100%" height={6} />
+                      {pc !== null && <span className="text-[10px] text-slate-400">{pctLabel(pc)}</span>}
+                    </div>
+                  );
+                })}
                 <div className="flex flex-col gap-0.5">
                   <span className="flex justify-between text-slate-500">
                     Clutches won <b className="text-slate-900 tabular-nums">{p.clutchW}/{p.clutch}</b>
@@ -90,7 +107,8 @@ function Players({ them }: { them: TeamProfile }) {
                   </span>
                 </div>
               </div>
-              {p.op.rounds > 0 && (
+              <span className="text-[11px] text-slate-400">Bars show where they rank among {dist?.kpr?.length ?? 0} league players with 150+ rounds.</span>
+              {p.op.rounds >= 3 && (
                 <div className="flex items-center justify-between rounded-xl bg-rose-50 px-3 py-2 text-[13px]">
                   <span className="font-semibold text-rose-700">Operator</span>
                   <span className="tabular-nums text-rose-900">

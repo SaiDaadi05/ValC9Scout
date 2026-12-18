@@ -50,8 +50,8 @@ function preference(t: TeamProfile, remaining: string[], action: "ban" | "pick",
   return scores.map((x) => ({ map: x.map, p: x.s / total })).sort((a, b) => b.p - a.p);
 }
 
-export function predictVeto(us: TeamProfile, them: TeamProfile, weStart = true): VetoSlot[] {
-  let remaining = activePool(us, them);
+export function predictVeto(us: TeamProfile, them: TeamProfile, weStart = true, pool?: string[]): VetoSlot[] {
+  let remaining = pool && pool.length >= 3 ? [...pool] : activePool(us, them);
   const order: ("us" | "them")[] = weStart ? ["us", "them"] : ["them", "us"];
   const plan: { who: "us" | "them"; action: "ban" | "pick"; nth: number }[] = [
     { who: order[0], action: "ban", nth: 0 },

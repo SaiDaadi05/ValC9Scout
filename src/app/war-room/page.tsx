@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { StepPage } from "@/components/StepPage";
 import { MapCanvas, type Layer, type Pt } from "@/components/MapCanvas";
 import { RoundExplorer } from "@/components/RoundExplorer";
+import { QUESTIONS, QuestionAnswer, QuestionList, RoundTimeline, type Question } from "@/components/MapQuestions";
 import { Bar, Card, Chip, MiniBars, SectionTitle, Segmented, Toggle } from "@/components/ui";
 import { agentColor, pct, SIDE_COLOR, title } from "@/lib/format";
 import type { TeamProfile } from "@/lib/types";
@@ -42,6 +43,16 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
   const [tMax, setTMax] = useState(100);
   const [tMin, setTMin] = useState(-30);
   const [player, setPlayer] = useState<string>("all");
+  const [qid, setQid] = useState<string | null>(null);
+  const q = QUESTIONS.find((x) => x.id === qid) ?? null;
+  const pick = (x: Question) => {
+    setQid(x.id);
+    setSide(x.side);
+    setTMin(x.from);
+    setTMax(x.to);
+    setMode("dots");
+    setOn({ kills: true, deaths: true, fk: false, plants: x.id === "a3", util: true, setup: false, op: false });
+  };
   const activeMap = maps.some(([m]) => m === map) ? map : maps[0]?.[0];
   const sp = them.spatial[activeMap];
   const sideOk = (s: 0 | 1) => side === "both" || (side === "attacker" ? s === 0 : s === 1);
@@ -135,7 +146,7 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,1fr)]">
-        <Card>
+        <Card className="self-start xl:sticky xl:top-4">
           <SectionTitle
             color="#14B8A6"
             sub={`${rounds.length} rounds on ${title(activeMap)}`}
@@ -143,7 +154,7 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
               <>
                 <Segmented
                   value={side}
-                  onChange={setSide}
+                  onChange={(v) => { setSide(v); setQid(null); }}
                   color={side === "defender" ? SIDE_COLOR.defender : side === "attacker" ? SIDE_COLOR.attacker : "#334155"}
                   options={[
                     { value: "attacker", label: "Attack" },
@@ -164,9 +175,9 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
               </Toggle>
             ))}
           </div>
-          <div className="grid gap-4 lg:grid-cols-[1fr_190px]">
+          <div className="flex flex-col gap-4">
             <MapCanvas map={activeMap} layers={layers} />
-            <div className="flex flex-col gap-4 text-[13px]">
+            <div className="grid gap-4 text-[13px] sm:grid-cols-3">
               <label className="flex flex-col gap-1.5">
                 <span className="font-semibold">Player</span>
                 <select value={player} onChange={(e) => setPlayer(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5">
@@ -216,9 +227,17 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
               </div>
             </div>
           </div>
+          <RoundTimeline sp={sp} side={side} from={tMin} to={tMax} />
         </Card>
 
         <div className="flex flex-col gap-5">
+          <Card>
+            <SectionTitle color="#14B8A6" sub="pick a question, read the map">
+              Ask about this map
+            </SectionTitle>
+            <QuestionList active={qid} onPick={pick} />
+          </Card>
+          {q && <QuestionAnswer q={q} them={them} map={activeMap} rounds={rounds} />}
           <Card>
             <SectionTitle color="#14B8A6" sub={pool ? `${pool.w}–${pool.l} in maps` : ""}>
               {title(activeMap)} at a glance

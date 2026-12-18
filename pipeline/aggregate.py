@@ -20,6 +20,7 @@ from common import (
 from config import GEN_DIR
 
 TRADE_WINDOW = 5.0
+PLAYER_KEYS = ["kpr", "adr", "kast", "hs", "fkpr", "fdpr", "utilPr", "kd", "abilDmgPr"]
 TIME_BINS = [0, 10, 20, 30, 45, 60, 80, 100]  # seconds after barriers drop
 TIME_LABELS = ["Buy", "0-10s", "10-20s", "20-30s", "30-45s", "45-60s", "60-80s", "80-100s", "100s+"]
 BUYS = ["pistol", "eco", "half", "full"]
@@ -470,6 +471,7 @@ def main():
         write_json(f"league/{circ}.json", {"circuit": circ, "teams": ids, "metrics": base, "abilityPerRound": agent_base})
 
     players_index = {}
+    pdist = {"vct": defaultdict(list), "gc": defaultdict(list)}
     for tid, tm in teams.items():
         if tid not in team_meta:
             continue
@@ -477,6 +479,19 @@ def main():
         write_json(f"teams/{tid}.json", prof)
         for p in prof["players"]:
             players_index[p["id"]] = {"id": p["id"], "name": p["name"], "team": tid}
+            if p["rounds"] >= 150:
+                d = pdist[team_meta[tid]["circuit"]]
+                for k in PLAYER_KEYS:
+                    if p.get(k) is not None:
+                        d[k].append(p[k])
+                d["opRate"].append(p["op"]["rate"] or 0)
+                d["clutchWr"].append(p["clutchW"] / p["clutch"] if p["clutch"] else 0)
+    for circ, d in pdist.items():
+        path = GEN_DIR / "league" / f"{circ}.json"
+        if path.exists():
+            lg = load_json(path)
+            lg["players"] = {k: sorted(v) for k, v in d.items()}
+            write_json(f"league/{circ}.json", lg)
     write_json("index.json", {
         "teams": sorted(team_meta.values(), key=lambda t: (-t["maps"], t["name"])),
         "maps": sorted(p.stem for p in (GEN_DIR / "maps").glob("*.json")),

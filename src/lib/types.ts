@@ -232,6 +232,7 @@ export interface League {
   teams: string[];
   metrics: Record<string, { mean: number; sd: number; n: number; min: number; max: number; values: Record<string, number> }>;
   abilityPerRound: Record<string, number | null>;
+  players?: Record<string, number[]>;
 }
 
 export interface MapMeta {

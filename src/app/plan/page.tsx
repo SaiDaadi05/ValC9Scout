@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { StepPage } from "@/components/StepPage";
 import { Bar, Callout, Card, Chip, SectionTitle, Segmented, TextLink } from "@/components/ui";
 import { threeThings } from "@/lib/insights";
-import { predictVeto } from "@/lib/veto";
+import { activePool, predictVeto } from "@/lib/veto";
 import { pct, smoothWr, title } from "@/lib/format";
 import type { TeamProfile } from "@/lib/types";
 
@@ -22,7 +22,14 @@ export default function PlanPage() {
 function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league: Parameters<typeof threeThings>[1] }) {
   const things = useMemo(() => threeThings(them, league, us), [them, league, us]);
   const [first, setFirst] = useState<"us" | "them">("us");
-  const veto = useMemo(() => predictVeto(us, them, first === "us"), [us, them, first]);
+  const defaultPool = useMemo(() => activePool(us, them), [us, them]);
+  const [poolEdit, setPoolEdit] = useState<{ key: string; maps: string[] } | null>(null);
+  const poolKey = `${us.team.id}-${them.team.id}`;
+  const pool = poolEdit?.key === poolKey ? poolEdit.maps : defaultPool;
+  const [editing, setEditing] = useState(false);
+  const allMaps = useMemo(() => [...new Set([...Object.keys(us.pool), ...Object.keys(them.pool)])].sort(), [us, them]);
+  const veto = useMemo(() => predictVeto(us, them, first === "us", pool), [us, them, first, pool]);
+  const h2h = useMemo(() => them.games.filter((g) => g.oppId === us.team.id), [them, us]);
   const maps = useMemo(() => {
     const all = new Set([...Object.keys(us.pool), ...Object.keys(them.pool)]);
     return [...all]
@@ -116,7 +123,55 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
             );
           })}
         </ol>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => setEditing((e) => !e)} className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[13px] font-semibold hover:bg-slate-50">
+            {editing ? "Done editing" : "Edit map pool"}
+          </button>
+          <span className="text-xs text-slate-500">
+            Pool: {pool.map(title).join(", ")}
+            {poolEdit?.key === poolKey ? " (edited)" : " (from both teams' latest vetoes)"}
+          </span>
+        </div>
+        {editing && (
+          <div className="flex flex-wrap gap-1.5">
+            {allMaps.map((m) => {
+              const on = pool.includes(m);
+              return (
+                <button
+                  key={m}
+                  onClick={() => setPoolEdit({ key: poolKey, maps: on ? pool.filter((x) => x !== m) : [...pool, m] })}
+                  className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-500"}`}
+                >
+                  {title(m)}
+                </button>
+              );
+            })}
+            <button onClick={() => setPoolEdit(null)} className="px-2 text-[13px] font-semibold text-teal-700">
+              Reset
+            </button>
+          </div>
+        )}
       </Card>
+
+      {h2h.length > 0 && (
+        <Card>
+          <SectionTitle sub={`${h2h.filter((g) => !g.won).length}–${h2h.filter((g) => g.won).length} in maps for ${us.team.name}`}>Head to head</SectionTitle>
+          <div className="flex flex-wrap gap-2.5">
+            {h2h.map((g) => (
+              <div key={g.gid} className="flex min-w-[170px] flex-1 flex-col gap-1 rounded-xl border p-3" style={{ borderColor: g.won ? "#FECDD3" : "#BAE6FD", background: g.won ? "#FFF1F2" : "#F0F9FF" }}>
+                <span className="text-xs text-slate-500">{g.date} · {g.event.replace("VCT Americas - ", "")}</span>
+                <span className="font-display text-lg font-bold">{title(g.map)}</span>
+                <span className="font-semibold tabular-nums" style={{ color: g.won ? THEM : US }}>
+                  {g.won ? them.team.name : us.team.name} won {Math.max(g.score, g.oscore)}–{Math.min(g.score, g.oscore)}
+                </span>
+                <span className="text-xs text-slate-500">
+                  {g.pick === "us" ? `${them.team.name} pick` : g.pick === "them" ? `${us.team.name} pick` : g.pick === "decider" ? "Decider" : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card>

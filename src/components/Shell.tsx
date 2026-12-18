@@ -109,12 +109,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <div className="mt-auto flex flex-col gap-2 px-1">
-          <button
-            onClick={() => window.print()}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+          <Link
+            href="/coach"
+            onClick={() => setOpen(false)}
+            className="flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white"
+            style={{ background: "linear-gradient(120deg,#7C3AED,#C026D3)" }}
           >
-            <Icon name="download" /> Print this page
-          </button>
+            <Icon name="spark" /> Ask Coach AI
+          </Link>
+          <Link
+            href="/brief"
+            onClick={() => setOpen(false)}
+            className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-semibold hover:bg-slate-800 ${path === "/brief" ? "border-violet-400 text-white" : "border-slate-700 text-slate-200"}`}
+          >
+            <Icon name="download" /> Export one-page brief
+          </Link>
           <span className="px-1 text-xs leading-snug text-slate-400">
             Data: GRID esports feeds, {Object.values(index?.events ?? {}).reduce((a, b) => a + b, 0)} series across{" "}
             {Object.keys(index?.events ?? {}).length} events.
