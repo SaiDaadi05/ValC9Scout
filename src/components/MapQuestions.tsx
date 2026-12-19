@@ -15,15 +15,18 @@ export interface Question {
   from: number;
   to: number;
   label: string;
+  /** map view and round phase that answer it */
+  view: "fk" | "plants" | "fights" | "util" | "op";
+  phase: "all" | "early" | "mid" | "late";
 }
 
 export const QUESTIONS: Question[] = [
-  { id: "d1", side: "defender", text: "How do they set up on defense?", from: -30, to: 15, label: "0–15s" },
-  { id: "d2", side: "defender", text: "Where do they fight for space?", from: 15, to: 40, label: "15–40s" },
-  { id: "d3", side: "defender", text: "How do they retake or hold?", from: 40, to: 130, label: "40s+" },
-  { id: "a1", side: "attacker", text: "What do they do in the first 15 seconds?", from: -30, to: 15, label: "0–15s" },
-  { id: "a2", side: "attacker", text: "Where do they take map control?", from: 15, to: 40, label: "15–40s" },
-  { id: "a3", side: "attacker", text: "Where and when do they plant?", from: 40, to: 130, label: "40s+" },
+  { id: "d1", side: "defender", text: "How do they set up on defense?", from: -60, to: 20, label: "0–20s", view: "util", phase: "early" },
+  { id: "d2", side: "defender", text: "Where do they fight for space?", from: 20, to: 50, label: "20–50s", view: "fk", phase: "mid" },
+  { id: "d3", side: "defender", text: "How do they retake or hold?", from: 50, to: 200, label: "50s+", view: "fights", phase: "late" },
+  { id: "a1", side: "attacker", text: "What do they do in the first 20 seconds?", from: -60, to: 20, label: "0–20s", view: "util", phase: "early" },
+  { id: "a2", side: "attacker", text: "Where do they take map control?", from: 20, to: 50, label: "20–50s", view: "fk", phase: "mid" },
+  { id: "a3", side: "attacker", text: "Where and when do they plant?", from: 50, to: 200, label: "50s+", view: "plants", phase: "all" },
 ];
 
 export function QuestionList({ active, onPick }: { active: string | null; onPick: (q: Question) => void }) {
@@ -146,43 +149,5 @@ export function QuestionAnswer({ q, them, map, rounds }: { q: Question; them: Te
         ))}
       </div>
     </Card>
-  );
-}
-
-/** Kills above the line, deaths below, by second of the round. Shaded = selected window. */
-export function RoundTimeline({ sp, side, from, to }: { sp: Spatial | undefined; side: "attacker" | "defender" | "both"; from: number; to: number }) {
-  const W = 100;
-  const bins = useMemo(() => {
-    const k = new Array(W).fill(0);
-    const d = new Array(W).fill(0);
-    if (!sp) return { k, d };
-    const ok = (s: 0 | 1) => side === "both" || (side === "attacker" ? s === 0 : s === 1);
-    for (const x of sp.kills) if (ok(x[3]) && x[2] >= 0 && x[2] < W) k[Math.floor(x[2])]++;
-    for (const x of sp.deaths) if (ok(x[3]) && x[2] >= 0 && x[2] < W) d[Math.floor(x[2])]++;
-    return { k, d };
-  }, [sp, side]);
-  const max = Math.max(1, ...bins.k, ...bins.d);
-  const H = 48;
-  const lo = Math.max(0, from);
-  const hi = Math.min(W, to);
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[13px] font-semibold">Kills (up) and deaths (down) by second</span>
-      <svg viewBox={`0 0 ${W * 6} ${H * 2 + 16}`} className="w-full">
-        <rect x={lo * 6} y={0} width={(hi - lo) * 6} height={H * 2} fill="#38BDF826" opacity={0.6} />
-        {bins.k.map((v, i) => (
-          <rect key={`k${i}`} x={i * 6 + 0.5} y={H - (v / max) * H} width={5} height={(v / max) * H} fill="#38BDF8" />
-        ))}
-        {bins.d.map((v, i) => (
-          <rect key={`d${i}`} x={i * 6 + 0.5} y={H} width={5} height={(v / max) * H} fill="#64748B" />
-        ))}
-        <line x1={0} x2={W * 6} y1={H} y2={H} stroke="#475569" strokeWidth={1} />
-        {[0, 15, 40, 60, 100].map((t) => (
-          <text key={t} x={Math.min(t * 6, W * 6 - 20)} y={H * 2 + 13} fontSize={11} fill="#94A3B8">
-            {t}s
-          </text>
-        ))}
-      </svg>
-    </div>
   );
 }

@@ -271,6 +271,18 @@ export interface MapMeta {
   /** true when the image is the official minimap (valorant-api.com) */
   official?: boolean;
   callouts?: { name: string; u: number; v: number }[];
+  /** game units to map units: u = y * xm + xa, v = x * ym + ya (before rotation) */
+  api?: { xm: number; ym: number; xa: number; ya: number };
+}
+
+/** Movement samples of one player in one round: [t, u, v, t, u, v, ...], t in seconds from barrier drop. */
+export type Track = number[];
+
+/** One team on one map: [roundIndex into TeamProfile.rounds, side (0 attack, 1 defense), tracks by player]. */
+export interface TeamTracks {
+  team: string;
+  map: string;
+  rounds: [number, 0 | 1, Record<string, Track>][];
 }
 
 export interface ReplayRound {
@@ -288,6 +300,8 @@ export interface ReplayRound {
   /** [t, player, ability, slot, uv, aim] */
   casts: [number, string, string, string | null, [number, number] | null, [number, number] | null][];
   weapons: Record<string, string | null>;
+  /** movement samples per player (rebuilt data only) */
+  trk?: Record<string, Track>;
   opsrc?: Record<string, OpSource>;
 }
 

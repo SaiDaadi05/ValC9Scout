@@ -22,6 +22,7 @@ WANT = (
     '"series-picked-map"', '"series-!started-game"', '"player-used-ability"', '"team-won-game"',
     '"player-damaged-player"', '"player-pickedUp-item"', '"player-dropped-item"',
     '"player-completed-captureUltimateOrb"', '"series-started-game"', '"player-selfkilled-player"',
+    '"game-ended-round"', '"player-completed-beginDefuseBomb"', '"player-completed-stopDefuseBomb"',
 )
 
 PRIMARY = {
@@ -53,7 +54,11 @@ def extract(sid: str) -> dict:
         return out["games"].setdefault(gid, {"id": gid, "map": None, "rounds": {}, "players": {}, "teams": {}, "casts": [], "orbs": []})
 
     def R(gd: dict, rn) -> dict:
-        return gd["rounds"].setdefault(str(rn), {"kills": [], "dmg": [], "items": []})
+        return gd["rounds"].setdefault(str(rn), {"kills": [], "dmg": [], "items": [], "trk": []})
+
+    # last position seen per (game, player): every event carries all ten players, but a position
+    # only changes when that player is involved, so a new value is a fresh movement sample
+    last_pos: dict[tuple, tuple] = {}
 
     cast_ix: dict[str, tuple] = {}
     path = f"{DATA_DIR}/val/events_{sid}_grid.jsonl.zst"
@@ -87,6 +92,20 @@ def extract(sid: str) -> dict:
                     gd["map"] = g["map"]["name"]
                 segs = g.get("segments") or []
                 rn = segs[-1]["sequenceNumber"] if segs else None
+                if rn is not None:
+                    trk = None
+                    for tm_ in g.get("teams", []):
+                        for p_ in tm_.get("players", []):
+                            pp = p_.get("position")
+                            if not pp:
+                                continue
+                            xy = (round(pp["x"]), round(pp["y"]))
+                            key = (gid, p_["id"])
+                            if last_pos.get(key) != xy or e.get("includesFullState"):
+                                last_pos[key] = xy
+                                if trk is None:
+                                    trk = R(gd, rn)["trk"]
+                                trk.append([round(t_env, 2), p_["id"], xy[0], xy[1]])
                 a = e.get("actor") or {}
                 ast = a.get("state") or {}
                 tg = e.get("target") or {}
@@ -160,6 +179,13 @@ def extract(sid: str) -> dict:
                 c = orjson.loads(line)
                 ip = c.get("interpolated")
                 good = ip and c.get("quality") in ("ok", "missing_after", "missing_before")
+                # movement frames around each cast (5 Hz, 1 Hz in VCT Americas 2025) are extra position samples
+                gdx = out["games"].get(c.get("game_id"))
+                if gdx is not None:
+                    t0 = ts(c["occurred_at"])
+                    for fr in (c.get("frame_before"), c.get("frame_after")):
+                        if fr and fr.get("position") and abs(fr.get("offset_ms") or 0) <= 1200:
+                            gdx.setdefault("trk_sup", []).append([round(t0 + fr["offset_ms"] / 1000, 2), c["player_id"], round(fr["position"]["x"]), round(fr["position"]["y"])])
                 if c.get("in_grid") and c.get("grid_event_id") in cast_ix:
                     row = cast_ix[c["grid_event_id"]]
                     row[3] = c.get("slot")

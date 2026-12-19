@@ -5,7 +5,7 @@ import { Page } from "@/components/Page";
 import { MapCanvas } from "@/components/MapCanvas";
 import { Bar, Card, MiniBars, SectionTitle, Stacked, Stat } from "@/components/ui";
 import { ACCENT, BUY_LABEL, num, pct, title } from "@/lib/format";
-import type { League, OpSource, TeamProfile } from "@/lib/types";
+import type { Buy, League, OpSource, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 
 const RED = ACCENT;
@@ -55,12 +55,31 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
   );
   const [mapSel, setMapSel] = useState<string | null>(null);
   const map = maps.find(([m]) => m === mapSel)?.[0] ?? maps[0]?.[0];
-  const pts = useMemo(() => {
-    if (!map) return [];
-    return them.spatial[map].op
-      .filter((o) => scope.roundOk(o[6]) && scope.playerOk(o[4]))
-      .map((o) => ({ u: o[0], v: o[1], r: o[5] ? 8 : 9, color: o[5] ? RED : "#F1F5F9", ring: !o[5], title: `${them.names[o[4]] ?? ""}: ${o[5] ? "Operator kill" : "died holding the Operator"} at ${o[2]}s` }));
-  }, [them, map, scope]);
+  // buy chips on the angles map: their buy and the other team's buy in that round
+  const [ourBuy, setOurBuy] = useState<Buy | "any">("any");
+  const [oppBuy, setOppBuy] = useState<Buy | "any">("any");
+  const angle = useMemo(() => {
+    if (!map) return { pts: [], byBuy: { buy: {}, obuy: {} } as Record<"buy" | "obuy", Partial<Record<Buy, number>>>, n: 0 };
+    const base = them.spatial[map].op.filter((o) => scope.roundOk(o[6]) && scope.playerOk(o[4]));
+    const rd = (o: (typeof base)[number]) => (o[6] !== undefined ? them.rounds[o[6]] : undefined);
+    const byBuy: Record<"buy" | "obuy", Partial<Record<Buy, number>>> = { buy: {}, obuy: {} };
+    for (const o of base) {
+      const r = rd(o);
+      if (!r) continue;
+      if (oppBuy === "any" || r.obuy === oppBuy) byBuy.buy[r.buy] = (byBuy.buy[r.buy] ?? 0) + (o[5] ? 1 : 0);
+      if (ourBuy === "any" || r.buy === ourBuy) byBuy.obuy[r.obuy] = (byBuy.obuy[r.obuy] ?? 0) + (o[5] ? 1 : 0);
+    }
+    const sel = base.filter((o) => {
+      const r = rd(o);
+      return (ourBuy === "any" || r?.buy === ourBuy) && (oppBuy === "any" || r?.obuy === oppBuy);
+    });
+    const pts = sel.map((o) => {
+      const r = rd(o);
+      return { u: o[0], v: o[1], r: o[5] ? 8 : 9, color: o[5] ? RED : "#F1F5F9", ring: !o[5], title: `${them.names[o[4]] ?? ""}: ${o[5] ? "Operator kill" : "died holding the Operator"} at ${o[2]}s${r ? ` (${BUY_LABEL[r.buy].toLowerCase()} vs ${BUY_LABEL[r.obuy].toLowerCase()})` : ""}` };
+    });
+    return { pts, byBuy, n: sel.filter((o) => o[5]).length };
+  }, [them, map, scope, ourBuy, oppBuy]);
+  const pts = angle.pts;
   const holders = useMemo(() => {
     const h = new Map<string, Holder>();
     for (const r of R) {
@@ -238,7 +257,9 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]">
         <Card>
-          <SectionTitle sub="Filled dots are Operator kills, rings are where the Operator player died.">Operator angles</SectionTitle>
+          <SectionTitle sub="Filled dots are Operator kills, where the shooter stood. Rings are where the Operator player died. Use the buy chips to see how the angles change when the other team is on an eco or a full buy.">Operator angles</SectionTitle>
+          <BuyChips label="Opponent's buy" value={oppBuy} onChange={setOppBuy} counts={angle.byBuy.obuy} />
+          <BuyChips label={`${them.team.name} buy`} value={ourBuy} onChange={setOurBuy} counts={angle.byBuy.buy} />
           <div className="flex flex-wrap gap-1.5">
             {!scope.map && maps.map(([m, n]) => (
               <button key={m} onClick={() => setMapSel(m)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
@@ -246,7 +267,13 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
               </button>
             ))}
           </div>
-          {map ? <MapCanvas map={map} layers={[{ id: "op", kind: "dots", points: pts, color: RED }]} /> : <div className="text-slate-500">No Operator events.</div>}
+          {map ? <MapCanvas map={map} callouts layers={[{ id: "op", kind: "dots", points: pts, color: RED }]} /> : <div className="text-slate-500">No Operator events.</div>}
+          <span className="text-[12.5px] text-slate-500">
+            {angle.n} Operator kills
+            {oppBuy !== "any" ? ` when the opponent was on ${BUY_LABEL[oppBuy].toLowerCase()}` : ""}
+            {ourBuy !== "any" ? `${oppBuy !== "any" ? " and" : " when"} ${them.team.name} was on ${BUY_LABEL[ourBuy].toLowerCase()}` : ""}
+            {scope.narrowed ? ", within the filters on the left" : ""}.
+          </span>
         </Card>
         <div className="flex flex-col gap-5">
           <Card>
@@ -304,5 +331,30 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
         </div>
       </div>
     </>
+  );
+}
+
+function BuyChips({ label, value, onChange, counts }: { label: string; value: Buy | "any"; onChange: (b: Buy | "any") => void; counts: Partial<Record<Buy, number>> }) {
+  const all = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="w-[120px] truncate text-[12px] text-slate-400">{label}</span>
+      {(["any", "eco", "half", "full", "pistol"] as const).map((b) => {
+        const on = value === b;
+        const n = b === "any" ? all : counts[b] ?? 0;
+        return (
+          <button
+            key={b}
+            onClick={() => onChange(b)}
+            aria-pressed={on}
+            disabled={b !== "any" && !n && !on}
+            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-medium disabled:opacity-35 ${on ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-500 hover:text-slate-800"}`}
+          >
+            {b === "any" ? "Any" : BUY_LABEL[b]}
+            <span className={`tabular-nums ${on ? "text-[#0B1120]/70" : "text-slate-400"}`}>{n}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
