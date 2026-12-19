@@ -3,7 +3,6 @@ import type { FilterKey } from "@/lib/filters";
 export interface NavPage {
   href: string;
   title: string;
-  sub: string;
   /** filters this page responds to */
   filters: readonly FilterKey[];
   /** page shows one map at a time, so "All maps" is not offered */
@@ -16,7 +15,6 @@ export interface NavSection {
   key: string;
   label: string;
   icon: string;
-  color: string;
   pages: NavPage[];
 }
 
@@ -28,18 +26,17 @@ export const SECTIONS: NavSection[] = [
     key: "overview",
     label: "Overview",
     icon: "grid",
-    color: "#818CF8",
     pages: [
       {
-        href: "/plan", title: "Game plan", sub: "Veto, map pool, three things to know", filters: [...MATCH_FILTERS],
+        href: "/plan", title: "Game plan", filters: [...MATCH_FILTERS],
         prompts: (t) => [`What should we ban first against ${t}?`, "Which map is our best pick?", `What changed in ${t}'s recent maps?`],
       },
       {
-        href: "/unusual", title: "What's unusual", sub: "Them vs league vs us", filters: [],
+        href: "/unusual", title: "What's unusual", filters: [],
         prompts: (t) => [`What is the most exploitable habit of ${t}?`, "Where are they below league average?"],
       },
       {
-        href: "/brief", title: "One-page brief", sub: "Print or save as PDF", filters: [],
+        href: "/brief", title: "Brief", filters: [],
         prompts: () => ["Summarize this brief in five bullet points for the players."],
       },
     ],
@@ -48,20 +45,19 @@ export const SECTIONS: NavSection[] = [
     key: "maps",
     label: "Maps",
     icon: "map",
-    color: "#2DD4BF",
     pages: [
       {
-        href: "/war-room", title: "War room", sub: "Heatmaps and round replays", singleMap: true,
+        href: "/war-room", title: "War room", singleMap: true,
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t, m) => [`How do ${t} set up on ${m} defense?`, `Draw a counter to their most common ${m} attack.`, "Where do they take first contact?"],
       },
       {
-        href: "/utility", title: "Utility lab", sub: "Every ability, when and where",
+        href: "/utility", title: "Utility",
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t) => [`Which ${t} utility should we bait out first?`, "When do they use their ultimates on retakes?"],
       },
       {
-        href: "/operator", title: "Operator report", sub: "Who buys it, where it kills",
+        href: "/operator", title: "Operator",
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t, m) => [`How do we beat the Operator on ${m}?`, `Does ${t} buy the OP on low buys?`],
       },
@@ -71,10 +67,9 @@ export const SECTIONS: NavSection[] = [
     key: "economy",
     label: "Economy",
     icon: "coin",
-    color: "#FBBF24",
     pages: [
       {
-        href: "/economy", title: "Economy", sub: "Buys, pistols, conversions",
+        href: "/economy", title: "Economy",
         filters: ["map", "side", "obuys", "half", ...MATCH_FILTERS],
         prompts: (t) => [`Should we force after losing pistol against ${t}?`, "How do they play their bonus rounds?"],
       },
@@ -84,10 +79,9 @@ export const SECTIONS: NavSection[] = [
     key: "players",
     label: "Players",
     icon: "user",
-    color: "#38BDF8",
     pages: [
       {
-        href: "/players", title: "Players to watch", sub: "Scout cards and the full table",
+        href: "/players", title: "Players",
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS],
         prompts: (t) => [`Which ${t} player should we target on pistol rounds?`, "Who takes their opening duels?"],
       },
@@ -95,12 +89,11 @@ export const SECTIONS: NavSection[] = [
   },
   {
     key: "coach",
-    label: "Coach AI",
+    label: "Coach",
     icon: "spark",
-    color: "#A78BFA",
     pages: [
       {
-        href: "/coach", title: "Tactic board", sub: "Draw counters on the map", singleMap: true, filters: ["map"],
+        href: "/coach", title: "Tactic board", singleMap: true, filters: ["map"],
         prompts: (t, m) => [`Draw a retake for B on ${m} against ${t}.`, `Plan our pistol round on ${m}.`],
       },
     ],

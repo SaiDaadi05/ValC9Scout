@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { Page } from "@/components/Page";
 import { MapCanvas } from "@/components/MapCanvas";
-import { Bar, Callout, Card, MiniBars, SectionTitle, Stat } from "@/components/ui";
-import { BUY_COLOR, BUY_LABEL, num, pct, title } from "@/lib/format";
+import { Bar, Card, MiniBars, SectionTitle, Stat } from "@/components/ui";
+import { ACCENT, BUY_LABEL, num, pct, title } from "@/lib/format";
 import type { League, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 
-const RED = "#FB7185";
+const RED = ACCENT;
 const TIME_LABELS = ["Buy", "0-10", "10-20", "20-30", "30-45", "45-60", "60-80", "80-100", "100+"];
 
 export default function OperatorPage() {
@@ -133,27 +133,25 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        <Stat label="Rounds with an Operator, defense" value={pct(opDef)} sub={`league ${pct(lgDef?.mean)} · ${us.team.name} ${pct(rate(usScope.rounds, "defender"))}`} color={RED} />
-        <Stat label="Rounds with an Operator, attack" value={pct(rate(R, "attacker"))} sub={`league ${pct(league?.metrics.op_rate_atk?.mean)} · ${us.team.name} ${pct(rate(usScope.rounds, "attacker"))}`} color={RED} />
-        <Stat label="Full-buy win % with / without" value={`${pct(withOp)} / ${pct(withoutOp)}`} sub={`${full.length} full buys in scope`} color="#FB923C" />
-        <Stat label="Operator kills per Operator round" value={num(opKills / Math.max(1, opRounds.length), 2)} sub={`${opKills} kills in ${opRounds.length} rounds`} color="#FB923C" />
-        <Stat label="Rounds the enemy had an Operator" value={R.filter((r) => r.oop > 0).length} sub={scope.narrowed ? "in these rounds" : `${op.deathsToOp} of their deaths came from it`} color="#94A3B8" />
+        <Stat label="OP rounds, defense" value={pct(opDef)} sub={`League ${pct(lgDef?.mean)} · ${us.team.name} ${pct(rate(usScope.rounds, "defender"))}`} />
+        <Stat label="OP rounds, attack" value={pct(rate(R, "attacker"))} sub={`League ${pct(league?.metrics.op_rate_atk?.mean)} · ${us.team.name} ${pct(rate(usScope.rounds, "attacker"))}`} />
+        <Stat label="Full buy, OP / no OP" value={`${pct(withOp)} / ${pct(withoutOp)}`} sub={`${full.length} full buys in scope`} />
+        <Stat label="OP kills per OP round" value={num(opKills / Math.max(1, opRounds.length), 2)} sub={`${opKills} kills in ${opRounds.length} rounds`} />
+        <Stat label="Facing an enemy OP" value={R.filter((r) => r.oop > 0).length} sub={scope.narrowed ? "in these rounds" : `${op.deathsToOp} of their deaths came from it`} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
         <Card>
-          <SectionTitle color="#F43F5E" sub="who buys it and what it does">
-            Operator players
-          </SectionTitle>
+          <SectionTitle>Who holds it</SectionTitle>
           <div className="overflow-x-auto">
             <table className="t min-w-[640px]">
               <thead>
                 <tr>
                   <th>Player</th>
                   <th>Rounds</th>
-                  <th>Attack / defense</th>
+                  <th>Atk / def</th>
                   <th>OP kills</th>
-                  <th>Kills per round</th>
+                  <th>Kills / rd</th>
                   <th>Opening kills</th>
                   <th>Deaths</th>
                   <th>Round win %</th>
@@ -166,8 +164,8 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
                     <td>
                       <Bar value={h.rounds} max={holders[0].rounds} color={RED} width={64} label={h.rounds} />
                     </td>
-                    <td className="tabular-nums">
-                      <span className="text-orange-600">{h.atk}</span> / <span className="text-blue-600">{h.def}</span>
+                    <td className="whitespace-nowrap tabular-nums">
+                      {h.atk} <span className="text-slate-400">/</span> {h.def}
                     </td>
                     <td className="font-semibold tabular-nums">{h.kills}</td>
                     <td className="tabular-nums">{num(h.kills / h.rounds, 2)}</td>
@@ -181,27 +179,25 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
           </div>
           {!holders.length && <span className="text-slate-500">No Operator rounds in this selection.</span>}
         </Card>
-        <Card accent={RED}>
-          <SectionTitle color="#F43F5E">How to play against it</SectionTitle>
-          {tips.map((t) => (
-            <Callout key={t} color={RED} tint="#FB718526">
-              {t}
-            </Callout>
-          ))}
+        <Card>
+          <SectionTitle>How to play it</SectionTitle>
+          <ul className="flex flex-col gap-2.5">
+            {tips.slice(0, 3).map((t) => (
+              <li key={t} className="flex gap-2.5 text-[13.5px] leading-snug text-slate-700">
+                <span className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-sky-400" />
+                {t}
+              </li>
+            ))}
+          </ul>
         </Card>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]">
         <Card>
-          <SectionTitle
-            color="#F43F5E"
-            sub="red dots are Operator kills, dark rings are where the Operator player died"
-          >
-            Operator angles
-          </SectionTitle>
+          <SectionTitle sub="Filled dots are Operator kills, rings are where the Operator player died.">Operator angles</SectionTitle>
           <div className="flex flex-wrap gap-1.5">
             {!scope.map && maps.map(([m, n]) => (
-              <button key={m} onClick={() => setMapSel(m)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${m === map ? "bg-rose-600 text-white" : "bg-slate-100"}`}>
+              <button key={m} onClick={() => setMapSel(m)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
                 {title(m)} {n}
               </button>
             ))}
@@ -210,9 +206,7 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
         </Card>
         <div className="flex flex-col gap-5">
           <Card>
-            <SectionTitle color="#F43F5E" sub="share of rounds with an Operator bought">
-              By map and side
-            </SectionTitle>
+            <SectionTitle sub="Share of rounds with an Operator bought">By map</SectionTitle>
             <table className="t">
               <thead>
                 <tr>
@@ -226,10 +220,10 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
                   <tr key={m}>
                     <th className="font-semibold">{title(m)}</th>
                     <td>
-                      <Bar value={x.def[1]} max={x.def[0]} color="#60A5FA" width={70} label={pct(x.def[1] / Math.max(1, x.def[0]))} />
+                      <Bar value={x.def[1]} max={x.def[0]} color={ACCENT} width={70} label={pct(x.def[1] / Math.max(1, x.def[0]))} />
                     </td>
                     <td>
-                      <Bar value={x.atk[1]} max={x.atk[0]} color="#FB923C" width={70} label={pct(x.atk[1] / Math.max(1, x.atk[0]))} />
+                      <Bar value={x.atk[1]} max={x.atk[0]} color={ACCENT} width={70} label={pct(x.atk[1] / Math.max(1, x.atk[0]))} />
                     </td>
                   </tr>
                 ))}
@@ -237,31 +231,29 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
             </table>
           </Card>
           <Card>
-            <SectionTitle color="#F43F5E">By their buy</SectionTitle>
+            <SectionTitle>By their buy</SectionTitle>
             {(["pistol", "eco", "half", "full"] as const).map((b) => {
               const [n, o] = byBuy[b] ?? [0, 0];
               return (
                 <div key={b} className="grid grid-cols-[80px_1fr] items-center gap-2 text-[13px]">
                   <span className="font-semibold">{BUY_LABEL[b]}</span>
-                  <Bar value={o} max={Math.max(1, n)} color={BUY_COLOR[b]} width="100%" label={`${pct(o / Math.max(1, n))} (${o}/${n})`} />
+                  <Bar value={o} max={Math.max(1, n)} color={ACCENT} width="100%" label={`${pct(o / Math.max(1, n))} (${o}/${n})`} />
                 </div>
               );
             })}
           </Card>
           <Card>
-            <SectionTitle color="#F43F5E" sub="seconds after barriers drop">
-              When the Operator kills
-            </SectionTitle>
+            <SectionTitle sub="Seconds after barriers drop">When it kills</SectionTitle>
             <MiniBars values={killsTime} labels={TIME_LABELS} color={RED} height={70} />
           </Card>
           <Card>
-            <SectionTitle color="#F43F5E" sub={scope.narrowed ? "whole season" : undefined}>Where it kills</SectionTitle>
+            <SectionTitle sub={scope.narrowed ? "Whole season" : undefined}>Where it kills</SectionTitle>
             {op.killZones.slice(0, 8).map((z) => (
               <div key={z.side + z.zone} className="grid grid-cols-[1fr_auto] text-[13px]">
                 <span>
-                  <b style={{ color: z.side === "attacker" ? "#FB923C" : "#60A5FA" }}>{z.side === "attacker" ? "ATK" : "DEF"}</b> {z.zone}
+                  <span className="inline-block w-9 text-[12px] text-slate-400">{z.side === "attacker" ? "Atk" : "Def"}</span> {z.zone}
                 </span>
-                <span className="font-semibold tabular-nums">{z.n}</span>
+                <span className="tabular-nums text-slate-600">{z.n}</span>
               </div>
             ))}
           </Card>

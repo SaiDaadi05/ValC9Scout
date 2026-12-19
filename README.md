@@ -1,28 +1,31 @@
 # ValC9Scout
 
-VALORANT match prep for coaches. Pick your team and the opponent in the left panel, then move between five sections on the icon rail:
+VALORANT match prep for coaches. Pick your team and the opponent in the left panel, then move between the sections on the rail. Pages inside a section are tabs along the top.
 
 - **Overview**
-  - **Game plan**: three things to know, a predicted Bo3 veto with recommended bans and picks, head to head, recent results and a map pool matchup.
+  - **Game plan**: three things to know, a predicted Bo3 veto with recommended bans and picks, the map pool matchup and recent maps.
   - **What's unusual**: every team metric against the league range and average, with our team alongside.
-  - **One-page brief**: printable summary (Save as PDF).
+  - **Brief**: printable summary (Save as PDF).
 - **Maps**
   - **War room**: heatmaps of kills, deaths, opening duels, plants, utility, defender setups and Operator kills, round-time window, map questions, and a round explorer that replays every kill, ability (with aim direction) and plant.
-  - **Utility lab**: every ability of every agent: casts per round (vs the league on all rounds), attack and defense split, share before the first kill and after the plant, timing, win % when used, hot zones, cast positions with aim arrows, an ultimate tracker and who carries the utility.
-  - **Operator report**: who holds it, how often by map, side and buy, kills per round, opening kills, deaths holding it, win % with and without it, when and where it kills, and how to play against it.
+  - **Utility**: every ability of every agent: casts per round (vs the league on all rounds), attack and defense split, share before the first kill, timing, win % when used, hot zones, cast positions with aim arrows, an ultimate tracker and who carries the utility.
+  - **Operator**: who holds it, how often by map, side and buy, kills per round, opening kills, deaths holding it, win % with and without it, when and where it kills, and how to play against it.
 - **Economy**: buy types and win % by side, buy-vs-buy matrix, what they do after pistols, and a round-by-round economy flow.
-- **Players**: scout cards with agents, KPR, ADR, KAST, HS%, opening duels, clutches, Operator use and go-to utility, plus the full table.
-- **Coach AI**: a tactic board to draw on. The Coach AI side panel (toggle at the bottom of the rail) sits beside every tab and sees the page and filters; the live assistant comes next.
+- **Players**: a short scout card per player (K/D, kills, damage, first kills, KAST and one note), plus the full table.
+- **Board**: a tactic board to draw on.
+- **Ask AI**: a side panel (bottom of the rail, closed by default) that sees the page and filters; the live assistant comes next.
+
+The look is one accent color (sky blue) on dark gray. Rose marks the opponent only where their numbers sit next to ours. Explanations sit behind the small (i) icons instead of on the page.
 
 ### Filters
 
-The left panel shows the filters that apply to the open tab, and they carry over as you move between tabs:
+The left panel shows the filters that apply to the open tab, and they carry over as you move between tabs. Map, side and round type are always shown; the rest sit under **More filters**.
 
 | Filter | Options |
 | --- | --- |
 | Map | one map, or all maps where the tab allows it |
 | Side | attack, defense, both |
-| Round type (their buy) | pistol, eco, half buy / force, full buy (any mix) |
+| Round type (their buy) | pistol, eco, half buy (includes forces), full buy (any mix) |
 | Opponent's buy | same four |
 | Situation | bonus round, round after a pistol loss, after a won or lost round |
 | Round result | won, lost |
@@ -50,6 +53,8 @@ npm run dev                 # http://localhost:3000
 ```
 
 Set `STL_DATA_DIR` if the data repo lives elsewhere.
+
+If the page looks unstyled or panels overlap after a `git pull`, stop the dev server, run `rm -rf .next`, and start it again.
 
 ## How it works
 

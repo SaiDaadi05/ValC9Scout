@@ -127,7 +127,7 @@ def build(m, P, spawn, plants):
             r = float(np.percentile(np.hypot(pts[:, 0] - cu, pts[:, 1] - cv), 90) + 0.02)
             sites.append({"name": letters[i], "u": round(float(cu), 4), "v": round(float(cv), 4), "r": round(r, 4)})
             sel = fl & ((xx - cu * IMG) ** 2 + (yy - cv * IMG) ** 2 < (r * IMG) ** 2)
-            img[sel, :3] = (img[sel, :3] * 0.7 + np.array([180, 130, 40]) * 0.3).astype("uint8")
+            img[sel, :3] = (img[sel, :3] * 0.7 + np.array([56, 140, 190]) * 0.3).astype("uint8")
         sites.sort(key=lambda s: s["name"])
 
     su = [float(np.median(a)) for a in norm(atk[:, 0], atk[:, 1])]

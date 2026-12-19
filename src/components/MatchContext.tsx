@@ -41,7 +41,7 @@ function subscribeCoach(cb: () => void) {
 
 /** Open by default only where it fits beside the page. */
 function coachSnapshot() {
-  return (window.localStorage.getItem("scout.coach") ?? (window.innerWidth >= 1536 ? "1" : "0")) === "1";
+  return window.localStorage.getItem("scout.ai") === "1";
 }
 
 function stored(key: string, fallback: string) {
@@ -91,7 +91,7 @@ export function MatchProvider({ children }: { children: React.ReactNode }) {
   // Read on the client only, so the server render (panel closed) hydrates cleanly.
   const coachOpen = useSyncExternalStore(subscribeCoach, coachSnapshot, () => false);
   const setCoachOpen = useCallback((open: boolean) => {
-    window.localStorage.setItem("scout.coach", open ? "1" : "0");
+    window.localStorage.setItem("scout.ai", open ? "1" : "0");
     window.dispatchEvent(new Event(COACH_EVENT));
   }, []);
   const index = useIndex();

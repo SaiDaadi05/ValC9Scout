@@ -3,13 +3,12 @@
 import { useRef, useState } from "react";
 import { Page } from "@/components/Page";
 import { MapCanvas } from "@/components/MapCanvas";
-import { Card, Icon, SectionTitle } from "@/components/ui";
-import { title } from "@/lib/format";
+import { Card, Icon } from "@/components/ui";
+
 import type { TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
-import { useMatch } from "@/components/MatchContext";
 
-const PEN_COLORS = ["#FB7185", "#60A5FA", "#4ADE80", "#F59E0B", "#F1F5F9"];
+const PEN_COLORS = ["#38BDF8", "#F1F5F9", "#FB7185"];
 
 export default function CoachPage() {
   return (
@@ -74,36 +73,11 @@ function Board({ map }: { map: string }) {
   );
 }
 
-function Coach({ them, scope }: { them: TeamProfile; scope: Scope }) {
-  const { coachOpen, setCoachOpen } = useMatch();
+function Coach({ scope }: { them: TeamProfile; scope: Scope }) {
   const map = scope.map ?? "ascent";
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <Card>
-        <SectionTitle color="#A78BFA" sub={`draw your counter-plan on ${title(map)}; pick the map in the panel on the left`}>
-          Tactic board
-        </SectionTitle>
-        <Board key={map} map={map} />
-      </Card>
-      <div className="flex flex-col gap-4">
-        <Card>
-          <SectionTitle color="#A78BFA">Coach AI</SectionTitle>
-          <p className="text-[13px] leading-relaxed text-slate-600">
-            Coach AI lives in the panel on the right of every tab, so it always sees the page and filters you are looking at. In the next build it will answer from this scouting data and draw its counter-plans straight onto this board.
-          </p>
-          {!coachOpen && (
-            <button onClick={() => setCoachOpen(true)} className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-[13px] font-semibold text-white">
-              <Icon name="spark" size={16} /> Open Coach AI
-            </button>
-          )}
-        </Card>
-        <Card>
-          <SectionTitle color="#A78BFA">{title(map)} quick facts</SectionTitle>
-          <span className="text-[13px] text-slate-600">
-            {them.team.name} are {them.pool[map] ? `${them.pool[map].w}–${them.pool[map].l}` : "unplayed"} here, {scope.rounds.length} rounds scouted.
-          </span>
-        </Card>
-      </div>
-    </div>
+    <Card className="max-w-[1000px]">
+      <Board key={map} map={map} />
+    </Card>
   );
 }

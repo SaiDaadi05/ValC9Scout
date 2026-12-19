@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Card, Chip, SectionTitle } from "./ui";
 import { useMapMeta } from "@/lib/useData";
 import { zoneOf } from "@/lib/zones";
-import { agentColor, num, pct, title } from "@/lib/format";
+import { num, pct, title } from "@/lib/format";
 import type { RoundRow, Spatial, TeamProfile } from "@/lib/types";
 
 export interface Question {
@@ -30,8 +30,8 @@ export function QuestionList({ active, onPick }: { active: string | null; onPick
     <div className="flex flex-col gap-3">
       {(["defender", "attacker"] as const).map((side) => (
         <div key={side} className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold tracking-wider" style={{ color: side === "attacker" ? "#FB923C" : "#60A5FA" }}>
-            {side === "attacker" ? "ATTACK" : "DEFENSE"}
+          <span className="text-[12px] text-slate-400">
+            {side === "attacker" ? "Attack" : "Defense"}
           </span>
           {QUESTIONS.filter((q) => q.side === side).map((q) => {
             const on = q.id === active;
@@ -39,8 +39,8 @@ export function QuestionList({ active, onPick }: { active: string | null; onPick
               <button
                 key={q.id}
                 onClick={() => onPick(q)}
-                className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-semibold transition-colors"
-                style={on ? { borderColor: "#2DD4BF", background: "#2DD4BF26" } : { borderColor: "#334155", background: "transparent" }}
+                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium transition-colors"
+                style={on ? { borderColor: "#38BDF8", background: "#38BDF81A" } : { borderColor: "transparent", background: "#0B1120" }}
               >
                 {q.text}
                 <span className="whitespace-nowrap text-xs font-medium text-slate-500">{q.label}</span>
@@ -90,11 +90,11 @@ export function QuestionAnswer({ q, them, map, rounds }: { q: Question; them: Te
   const totalZ = ans.zl.reduce((a, b) => a + b[1], 0) || 1;
   const kd = ans.dw ? ans.kw / ans.dw : ans.kw;
   return (
-    <Card accent="#14B8A6">
-      <Chip color="#2DD4BF" tint="#2DD4BF26">
+    <Card>
+      <Chip>
         Answer
       </Chip>
-      <SectionTitle color="#14B8A6">{q.text}</SectionTitle>
+      <SectionTitle>{q.text}</SectionTitle>
       <p className="leading-relaxed">
         On {q.side === "attacker" ? "attack" : "defense"}, {q.label}: <b>{pct(ans.share)}</b> of their fights happen here
         {ans.zl[0] ? (
@@ -138,7 +138,7 @@ export function QuestionAnswer({ q, them, map, rounds }: { q: Question; them: Te
         {ans.ul.map((u) => (
           <div key={u.agent + u.ab} className="flex justify-between">
             <span>
-              <b style={{ color: agentColor(u.agent) }}>{title(u.agent)}</b> · {title(u.ab)}
+              <b className="font-medium text-slate-900">{title(u.agent)}</b> · {title(u.ab)}
             </span>
             <span className="tabular-nums text-slate-600">{num(u.n / Math.max(1, ans.nr), 1)} per round</span>
           </div>
@@ -166,14 +166,14 @@ export function RoundTimeline({ sp, side, from, to }: { sp: Spatial | undefined;
   const hi = Math.min(W, to);
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[13px] font-semibold">Round timeline · kills above the line, deaths below · shaded = selected window</span>
+      <span className="text-[13px] font-semibold">Kills (up) and deaths (down) by second</span>
       <svg viewBox={`0 0 ${W * 6} ${H * 2 + 16}`} className="w-full">
-        <rect x={lo * 6} y={0} width={(hi - lo) * 6} height={H * 2} fill="#2DD4BF33" opacity={0.6} />
+        <rect x={lo * 6} y={0} width={(hi - lo) * 6} height={H * 2} fill="#38BDF826" opacity={0.6} />
         {bins.k.map((v, i) => (
-          <rect key={`k${i}`} x={i * 6 + 0.5} y={H - (v / max) * H} width={5} height={(v / max) * H} fill="#4ADE80" />
+          <rect key={`k${i}`} x={i * 6 + 0.5} y={H - (v / max) * H} width={5} height={(v / max) * H} fill="#38BDF8" />
         ))}
         {bins.d.map((v, i) => (
-          <rect key={`d${i}`} x={i * 6 + 0.5} y={H} width={5} height={(v / max) * H} fill="#F87171" />
+          <rect key={`d${i}`} x={i * 6 + 0.5} y={H} width={5} height={(v / max) * H} fill="#64748B" />
         ))}
         <line x1={0} x2={W * 6} y1={H} y2={H} stroke="#475569" strokeWidth={1} />
         {[0, 15, 40, 60, 100].map((t) => (

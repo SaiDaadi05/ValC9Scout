@@ -38,53 +38,35 @@ export function CoachPanel({ page, onClose }: { page: NavPage; onClose: () => vo
   const prompts = them && scope ? page.prompts(them.team.name, scope.map ? title(scope.map) : "their best map") : [];
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3.5">
-        <span className="text-violet-300">
+      <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3.5">
+        <span className="text-sky-400">
           <Icon name="spark" size={18} />
         </span>
-        <span className="font-display text-[15px] font-bold">Coach AI</span>
-        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800">Preview</span>
-        <button onClick={onClose} aria-label="Close Coach AI" className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+        <span className="text-[14px] font-semibold">Ask AI</span>
+        <span className="text-[11px] text-slate-400">Preview</span>
+        <button onClick={onClose} aria-label="Close" className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
           <Icon name="x" size={16} />
         </button>
       </div>
       <div className="scroll-thin flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
-        <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-canvas p-3 text-[12.5px]">
-          <span className="font-semibold text-slate-700">Sees this page</span>
-          <span className="text-slate-500">{page.title}</span>
-          {scope && (
-            <div className="flex flex-wrap gap-1">
-              {(scope.labels.length ? scope.labels : ["All rounds"]).map((l) => (
-                <span key={l} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
-                  {l}
-                </span>
-              ))}
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{scope.rounds.length} rounds</span>
-            </div>
-          )}
-        </div>
         {them && scope && prompts[0] && (
           <>
-            <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm bg-violet-600 px-3.5 py-2 text-[13px] text-white">{prompts[0]}</div>
-            <div className="flex flex-col gap-2 rounded-2xl rounded-tl-sm bg-slate-100 px-3.5 py-3 text-[13px] leading-relaxed text-slate-800">
-              <span>{exampleAnswer(them, scope)}</span>
-              <span className="text-[11.5px] text-slate-500">Example answer built from the filtered rounds. The live assistant arrives in the next build and will cite the rounds it used.</span>
-            </div>
+            <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm bg-slate-200 px-3.5 py-2 text-[13px] text-slate-950">{prompts[0]}</div>
+            <div className="rounded-2xl rounded-tl-sm bg-canvas px-3.5 py-3 text-[13px] leading-relaxed text-slate-700">{exampleAnswer(them, scope)}</div>
           </>
         )}
         <div className="mt-auto flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold tracking-wider text-slate-400">TRY ASKING</span>
           {prompts.slice(1).map((p) => (
-            <button key={p} disabled className="cursor-not-allowed rounded-xl border border-violet-200 px-3 py-2 text-left text-[12.5px] text-violet-800 opacity-90">
+            <button key={p} disabled className="cursor-not-allowed rounded-lg bg-canvas px-3 py-2 text-left text-[12.5px] text-slate-500">
               {p}
             </button>
           ))}
         </div>
       </div>
-      <div className="border-t border-slate-200 p-3">
-        <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-canvas p-1.5">
-          <input disabled aria-label="Ask Coach AI" placeholder="Ask about anything on screen (next build)" className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[13px] outline-none placeholder:text-slate-400" />
-          <button disabled className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600/50 text-white" aria-label="Send">
+      <div className="border-t border-slate-100 p-3">
+        <div className="flex items-center gap-2 rounded-xl bg-canvas p-1.5">
+          <input disabled aria-label="Ask AI" placeholder="Live chat comes in the next build" className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[13px] outline-none placeholder:text-slate-400" />
+          <button disabled className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-400/40 text-[#0B1120]" aria-label="Send">
             <Icon name="send" size={15} />
           </button>
         </div>
