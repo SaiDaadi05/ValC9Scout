@@ -32,7 +32,7 @@ export interface Line {
   arrow?: boolean;
 }
 
-const HEAT_DEFAULT: [string, string, string] = ["#38BDF8", "#FACC15", "#EF4444"];
+const HEAT_DEFAULT: [string, string, string] = ["#0C4A6E", "#38BDF8", "#E0F2FE"];
 
 function hexToRgb(h: string) {
   const n = parseInt(h.slice(1), 16);
@@ -117,17 +117,17 @@ export function MapCanvas({
         {showSites &&
           meta?.sites.map((s) => (
             <g key={s.name}>
-              <text x={s.u * 1000} y={s.v * 1000 + 14} textAnchor="middle" fontSize="44" fontWeight="800" fill="#FCD34D" opacity="0.85" fontFamily="var(--font-display)">
+              <text x={s.u * 1000} y={s.v * 1000 + 14} textAnchor="middle" fontSize="44" fontWeight="800" fill="#F1F5F9" opacity="0.7" fontFamily="var(--font-display)">
                 {s.name}
               </text>
             </g>
           ))}
         {meta && showSites && (
           <>
-            <text x={meta.spawn.attacker[0] * 1000} y={meta.spawn.attacker[1] * 1000 + 50} textAnchor="middle" fontSize="20" fontWeight="700" fill="#FB923C" opacity="0.8">
+            <text x={meta.spawn.attacker[0] * 1000} y={meta.spawn.attacker[1] * 1000 + 50} textAnchor="middle" fontSize="20" fontWeight="700" fill="#94A3B8" opacity="0.8">
               ATK SPAWN
             </text>
-            <text x={meta.spawn.defender[0] * 1000} y={meta.spawn.defender[1] * 1000 - 30} textAnchor="middle" fontSize="20" fontWeight="700" fill="#60A5FA" opacity="0.8">
+            <text x={meta.spawn.defender[0] * 1000} y={meta.spawn.defender[1] * 1000 - 30} textAnchor="middle" fontSize="20" fontWeight="700" fill="#94A3B8" opacity="0.8">
               DEF SPAWN
             </text>
           </>

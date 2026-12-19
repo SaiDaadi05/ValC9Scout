@@ -5,7 +5,7 @@ import { useMatch } from "@/components/MatchContext";
 import { Icon } from "@/components/ui";
 import { adviceFor, deviations, threeThings } from "@/lib/insights";
 import { predictVeto } from "@/lib/veto";
-import { agentColor, fmtMetric, num, pct, title } from "@/lib/format";
+import { fmtMetric, num, pct, title } from "@/lib/format";
 import type { League, TeamProfile } from "@/lib/types";
 
 export default function BriefPage() {
@@ -23,7 +23,7 @@ function Brief({ us, them, league }: { us: TeamProfile; them: TeamProfile; leagu
   const ults = [...them.abilities].filter((a) => a.slot === "ULTIMATE").sort((a, b) => b.casts - a.casts).slice(0, 3);
   return (
     <div className="light mx-auto flex max-w-[1000px] flex-col gap-4 bg-white px-8 pb-10 pt-16 text-[13px] lg:pt-8 print:max-w-none print:p-0">
-      <div className="flex items-start justify-between gap-4 border-b-4 pb-3" style={{ borderColor: "#7C3AED" }}>
+      <div className="flex items-start justify-between gap-4 border-b-4 pb-3" style={{ borderColor: "#0284C7" }}>
         <div>
           <div className="text-xs font-semibold tracking-wider text-slate-500">ONE-PAGE MATCH BRIEF</div>
           <h1 className="font-display text-3xl font-bold">
@@ -34,7 +34,7 @@ function Brief({ us, them, league }: { us: TeamProfile; them: TeamProfile; leagu
             {them.games.filter((g) => g.won).length}–{them.games.filter((g) => !g.won).length}.
           </div>
         </div>
-        <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 font-semibold text-white print:hidden">
+        <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 font-semibold text-white print:hidden">
           <Icon name="download" size={16} /> Save as PDF
         </button>
       </div>
@@ -114,7 +114,7 @@ function Brief({ us, them, league }: { us: TeamProfile; them: TeamProfile; leagu
               {them.players.slice(0, 6).map((p) => (
                 <tr key={p.id}>
                   <th>{p.name}</th>
-                  <td style={{ color: agentColor(p.agents[0]?.agent) }} className="font-semibold">
+                  <td className="font-semibold">
                     {title(p.agents[0]?.agent)}
                   </td>
                   <td className="tabular-nums">{num(p.kpr, 2)}</td>

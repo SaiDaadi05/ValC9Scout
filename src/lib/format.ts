@@ -37,22 +37,25 @@ export const AGENT_ROLE: Record<string, string> = {
   sage: "Sentinel", cypher: "Sentinel", killjoy: "Sentinel", chamber: "Sentinel", deadlock: "Sentinel", vyse: "Sentinel", veto: "Sentinel",
 };
 
-export const ROLE_COLOR: Record<string, string> = {
-  Duelist: "#FB7185",
-  Initiator: "#38BDF8",
-  Controller: "#A78BFA",
-  Sentinel: "#34D399",
-};
+/*
+ * One accent color. Everything else is a neutral gray; rose marks the opponent only where
+ * their numbers sit next to ours.
+ */
+export const ACCENT = "#38BDF8";
+export const ACCENT_DIM = "#0369A1";
+export const NEUTRAL = "#94A3B8";
+export const MUTED = "#475569";
 
-export function agentColor(agent: string | null | undefined) {
-  return ROLE_COLOR[AGENT_ROLE[agent ?? ""] ?? ""] ?? "#94A3B8";
-}
+/** Agents are told apart by name, not color. */
+export const ROLE_COLOR: Record<string, string> = { Duelist: NEUTRAL, Initiator: NEUTRAL, Controller: NEUTRAL, Sentinel: NEUTRAL };
 
-export const SIDE_COLOR = { attacker: "#FB923C", defender: "#60A5FA" } as const;
+
+export const SIDE_COLOR = { attacker: ACCENT, defender: NEUTRAL } as const;
 export const SIDE_LABEL = { attacker: "Attack", defender: "Defense" } as const;
 
-export const BUY_LABEL: Record<string, string> = { pistol: "Pistol", eco: "Eco", half: "Half buy / force", full: "Full buy" };
-export const BUY_COLOR: Record<string, string> = { pistol: "#A855F7", eco: "#F59E0B", half: "#14B8A6", full: "#60A5FA" };
+export const BUY_LABEL: Record<string, string> = { pistol: "Pistol", eco: "Eco", half: "Half buy", full: "Full buy" };
+/** Buys run from dim to bright accent as the money goes up; pistols are gray. */
+export const BUY_COLOR: Record<string, string> = { pistol: "#64748B", eco: "#0C4A6E", half: "#0284C7", full: ACCENT };
 
 export function smoothWr(w: number, l: number) {
   return (w + 2) / (w + l + 4);
@@ -62,8 +65,8 @@ export function plural(n: number, word: string, pluralWord?: string) {
   return `${n} ${n === 1 ? word : pluralWord ?? word + "s"}`;
 }
 
-/** Team colors on the dark theme: our team sky, the opponent rose. */
-export const US_COLOR = "#38BDF8";
+/** Our team is the accent, the opponent rose. */
+export const US_COLOR = ACCENT;
 export const THEM_COLOR = "#FB7185";
 
 /** A dark wash of an accent color for chip and card backgrounds. */

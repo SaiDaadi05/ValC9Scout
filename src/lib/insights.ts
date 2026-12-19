@@ -85,15 +85,9 @@ export interface Insight {
   href: string;
 }
 
+const PLAIN: [string, string] = ["#94A3B8", "#1A2438"];
 const KIND_STYLE: Record<string, [string, string]> = {
-  Map: ["#818CF8", "#A78BFA26"],
-  Player: ["#FB7185", "#FB718526"],
-  Economy: ["#FBBF24", "#FBBF2426"],
-  Operator: ["#2DD4BF", "#2DD4BF26"],
-  Utility: ["#A78BFA", "#A78BFA26"],
-  Tempo: ["#38BDF8", "#38BDF81F"],
-  Duels: ["#FB923C", "#FB923C26"],
-  Rounds: ["#94A3B8", "#1A2438"],
+  Map: PLAIN, Player: PLAIN, Economy: PLAIN, Operator: PLAIN, Utility: PLAIN, Tempo: PLAIN, Duels: PLAIN, Rounds: PLAIN,
 };
 
 const GROUP_HREF: Record<string, string> = {
@@ -122,7 +116,7 @@ export function threeThings(them: TeamProfile, league: League | undefined, us: T
   if (star) {
     const opNote = star.op.rounds >= 20 ? ` Holds the Operator in ${pct(star.op.rate)} of rounds (${star.op.kills} OP kills).` : "";
     out.push({
-      kind: "Player", color: KIND_STYLE.Player[0], tint: KIND_STYLE.Player[1], big: `${star.fk}`, label: star.name,
+      kind: "Player", color: KIND_STYLE.Player[0], tint: KIND_STYLE.Player[1], big: star.name, label: `${star.fk} first kills`,
       text: `First kills, the most on the team, with ${star.kpr.toFixed(2)} kills per round on ${title(star.agents[0]?.agent)}.${opNote}`,
       action: star.op.rounds >= 20 ? "Plan util to clear their OP angles before peeking." : "Don't take their opening duel dry. Trade in pairs.",
       href: "/players",

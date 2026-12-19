@@ -2,15 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Page } from "@/components/Page";
-import { Bar, Callout, Card, Chip, SectionTitle, Segmented, TextLink } from "@/components/ui";
+import { Bar, Card, SectionTitle, Segmented, TextLink } from "@/components/ui";
 import { threeThings } from "@/lib/insights";
 import { activePool, predictVeto } from "@/lib/veto";
-import { pct, smoothWr, title } from "@/lib/format";
+import { pct, smoothWr, THEM_COLOR as THEM, title, US_COLOR as US } from "@/lib/format";
 import type { GameRow, PoolRow, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 
-const US = "#38BDF8";
-const THEM = "#FB7185";
 
 export default function PlanPage() {
   return (
@@ -48,7 +46,6 @@ function Plan({ us, them, league, scope, usScope }: { us: TeamProfile; them: Tea
   const [editing, setEditing] = useState(false);
   const allMaps = useMemo(() => [...new Set([...Object.keys(us.pool), ...Object.keys(them.pool)])].sort(), [us, them]);
   const veto = useMemo(() => predictVeto(us, them, first === "us", pool), [us, them, first, pool]);
-  const h2h = useMemo(() => scope.games.filter((g) => g.oppId === us.team.id), [scope, us]);
   const maps = useMemo(() => {
     const all = new Set([...Object.keys(usPool), ...Object.keys(themPool)]);
     return [...all]
@@ -62,95 +59,43 @@ function Plan({ us, them, league, scope, usScope }: { us: TeamProfile; them: Tea
 
   return (
     <>
-      <div className="flex flex-col gap-2.5">
-        <SectionTitle sub={`the biggest gaps between ${them.team.name} and everyone else`}>Three things to know</SectionTitle>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {things.map((t) => (
-            <Card key={t.kind + t.label} accent={t.color}>
-              <div className="flex items-center justify-between">
-                <Chip color={t.color} tint={t.tint}>
-                  {t.kind}
-                </Chip>
-                <TextLink href={t.href}>See evidence →</TextLink>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="font-display text-[40px] font-bold leading-none tracking-tight" style={{ color: t.color }}>
-                  {t.big}
-                </span>
-                <span className="font-display text-lg font-semibold text-slate-500">{t.label}</span>
-              </div>
-              <p className="leading-relaxed">{t.text}</p>
-              <Callout color={t.color} tint={t.tint}>
-                {t.action}
-              </Callout>
-            </Card>
-          ))}
-        </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        {things.map((t) => (
+          <Card key={t.kind + t.label} className="gap-2">
+            <span className="text-[12px] text-slate-400">{t.kind}</span>
+            <div className="flex flex-wrap items-baseline gap-2" title={t.text}>
+              <span className="font-display text-[32px] font-semibold leading-none tracking-tight text-slate-950">{t.big}</span>
+              <span className="text-[15px] font-medium text-slate-600">{t.label}</span>
+            </div>
+            <p className="text-[13.5px] leading-snug text-slate-700">{t.action}</p>
+            <div className="mt-auto pt-1">
+              <TextLink href={t.href}>Details →</TextLink>
+            </div>
+          </Card>
+        ))}
       </div>
 
       <Card id="veto">
         <SectionTitle
-          sub={`Bo3. Built from both teams' veto history (${them.veto.series} ${them.team.name} vetoes recorded)`}
+          sub={`Built from both teams' veto history (${them.veto.series} ${them.team.name} vetoes). Pool: ${pool.map(title).join(", ")}.`}
           right={
-            <Segmented
-              value={first}
-              onChange={setFirst}
-              options={[
-                { value: "us", label: `${us.team.name} bans first` },
-                { value: "them", label: `${them.team.name} bans first` },
-              ]}
-            />
+            <>
+              <Segmented
+                value={first}
+                onChange={setFirst}
+                options={[
+                  { value: "us", label: "We ban first" },
+                  { value: "them", label: "They ban first" },
+                ]}
+              />
+              <button onClick={() => setEditing((e) => !e)} className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-800">
+                {editing ? "Done" : "Edit pool"}
+              </button>
+            </>
           }
         >
           Predicted veto
         </SectionTitle>
-        <ol className="flex flex-wrap gap-2.5">
-          {veto.map((v) => {
-            const c = v.who === "us" ? US : v.who === "them" ? THEM : "#94A3B8";
-            const bg = v.who === "us" ? "#38BDF826" : v.who === "them" ? "#FB718526" : "#1A2438";
-            const team = v.who === "us" ? us.team.name : v.who === "them" ? them.team.name : "";
-            return (
-              <li
-                key={v.step}
-                className="flex min-w-[150px] flex-1 list-none flex-col gap-2 rounded-xl border p-3.5"
-                style={{ background: bg, borderColor: `${c}33`, borderTop: `4px solid ${c}` }}
-              >
-                <span className="text-xs font-bold tracking-wide" style={{ color: c }}>
-                  {v.step} · {v.who === "decider" ? "DECIDER" : `${team.toUpperCase()} ${v.action.toUpperCase()}`}
-                </span>
-                <span className="font-display text-xl font-bold">{title(v.map)}</span>
-                {v.who === "us" ? (
-                  <Chip color={c} solid>
-                    Recommended
-                  </Chip>
-                ) : v.who === "them" ? (
-                  <Chip color={c} tint="#0B1120">
-                    {pct(v.confidence)} likely
-                  </Chip>
-                ) : (
-                  <Chip color={c} tint="#0B1120">
-                    Likely decider
-                  </Chip>
-                )}
-                <span className="text-xs leading-snug text-slate-600">{v.why}</span>
-                {v.who === "them" && v.alternatives.length > 0 && (
-                  <span className="text-[11px] text-slate-500">
-                    Else {v.alternatives.map((a) => `${title(a.map)} ${pct(a.p)}`).join(", ")}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setEditing((e) => !e)} className="rounded-lg border border-slate-300 bg-panel px-3.5 py-2 text-[13px] font-semibold hover:bg-slate-50">
-            {editing ? "Done editing" : "Edit map pool"}
-          </button>
-          <span className="text-xs text-slate-500">
-            Pool: {pool.map(title).join(", ")}
-            {poolEdit?.key === poolKey ? " (edited)" : " (from both teams' latest vetoes)"}
-          </span>
-        </div>
         {editing && (
           <div className="flex flex-wrap gap-1.5">
             {allMaps.map((m) => {
@@ -159,51 +104,46 @@ function Plan({ us, them, league, scope, usScope }: { us: TeamProfile; them: Tea
                 <button
                   key={m}
                   onClick={() => setPoolEdit({ key: poolKey, maps: on ? pool.filter((x) => x !== m) : [...pool, m] })}
-                  className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-panel text-slate-500"}`}
+                  className={`rounded-md px-2.5 py-1 text-[13px] font-medium ${on ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-500"}`}
                 >
                   {title(m)}
                 </button>
               );
             })}
-            <button onClick={() => setPoolEdit(null)} className="px-2 text-[13px] font-semibold text-teal-700">
+            <button onClick={() => setPoolEdit(null)} className="px-2 text-[13px] font-medium text-sky-400">
               Reset
             </button>
           </div>
         )}
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+          {veto.map((v) => {
+            const pick = v.action === "pick" || v.who === "decider";
+            const who = v.who === "us" ? "We" : v.who === "them" ? "They" : "Decider";
+            return (
+              <li key={v.step} title={v.why} className={`flex list-none flex-col gap-1 rounded-lg px-3 py-2.5 ${pick ? "bg-slate-100" : "bg-canvas"}`}>
+                <span className="text-[11.5px] text-slate-400">
+                  {v.step}. <span style={{ color: v.who === "us" ? US : v.who === "them" ? THEM : undefined }}>{who}</span>
+                  {v.who !== "decider" && ` ${v.action}`}
+                </span>
+                <span className={`text-[15px] font-semibold ${pick ? "text-slate-950" : "text-slate-500 line-through decoration-slate-400/60"}`}>{title(v.map)}</span>
+                {v.who === "them" && <span className="text-[11.5px] text-slate-400">{pct(v.confidence)} likely</span>}
+              </li>
+            );
+          })}
+        </ol>
       </Card>
-
-      {h2h.length > 0 && (
-        <Card>
-          <SectionTitle sub={`${h2h.filter((g) => !g.won).length}–${h2h.filter((g) => g.won).length} in maps for ${us.team.name}`}>Head to head</SectionTitle>
-          <div className="flex flex-wrap gap-2.5">
-            {h2h.map((g) => (
-              <div key={g.gid} className="flex min-w-[170px] flex-1 flex-col gap-1 rounded-xl border p-3" style={{ borderColor: g.won ? "#FB718566" : "#38BDF866", background: g.won ? "#FB718526" : "#38BDF81F" }}>
-                <span className="text-xs text-slate-500">{g.date} · {g.event.replace("VCT Americas - ", "")}</span>
-                <span className="font-display text-lg font-bold">{title(g.map)}</span>
-                <span className="font-semibold tabular-nums" style={{ color: g.won ? THEM : US }}>
-                  {g.won ? them.team.name : us.team.name} won {Math.max(g.score, g.oscore)}–{Math.min(g.score, g.oscore)}
-                </span>
-                <span className="text-xs text-slate-500">
-                  {g.pick === "us" ? `${them.team.name} pick` : g.pick === "them" ? `${us.team.name} pick` : g.pick === "decider" ? "Decider" : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card>
-          <SectionTitle sub={`map records${scope.labels.length ? ` (${scope.labels.join(", ")})` : ", all recorded matches"}; picks and bans from every veto`}>Map pool matchup</SectionTitle>
+          <SectionTitle sub="Map records under the current filters. Picks and bans come from every recorded veto.">Map pool</SectionTitle>
           <div className="overflow-x-auto">
-            <table className="t min-w-[680px]">
+            <table className="t min-w-[560px]">
               <thead>
                 <tr>
                   <th>Map</th>
                   <th>{us.team.name}</th>
                   <th>{them.team.name}</th>
-                  <th title="Their round win rate on attack / defense">Their atk / def</th>
-                  <th>Their picks / bans</th>
+                  <th title="Times they picked / banned it">Their picks / bans</th>
                   <th>Edge</th>
                 </tr>
               </thead>
@@ -213,30 +153,18 @@ function Plan({ us, them, league, scope, usScope }: { us: TeamProfile; them: Tea
                   const te = t ? smoothWr(t.w, t.l) : 0.4;
                   const small = (u ? u.w + u.l : 0) < 3 || (t ? t.w + t.l : 0) < 3;
                   const diff = ue - te;
-                  const edge = Math.abs(diff) < 0.06 ? ["Even", "#94A3B8", "#1A2438"] : diff > 0 ? ["Our edge", US, "#38BDF826"] : ["Their edge", THEM, "#FB718526"];
+                  const edge: [string, string | undefined] = Math.abs(diff) < 0.06 ? ["Even", undefined] : diff > 0 ? ["Ours", US] : ["Theirs", THEM];
                   return (
                     <tr key={m}>
-                      <th className="font-semibold">{title(m)}</th>
-                      <td>{u ? <Bar value={u.w} max={u.w + u.l} color={US} label={`${u.w}–${u.l}`} /> : <span className="text-slate-400">no maps</span>}</td>
-                      <td>{t ? <Bar value={t.w} max={t.w + t.l} color={THEM} label={`${t.w}–${t.l}`} /> : <span className="text-slate-400">no maps</span>}</td>
-                      <td className="tabular-nums">
-                        {t ? (
-                          <>
-                            <span style={{ color: "#FB923C" }}>{pct(t.atkW / Math.max(1, t.atkW + t.atkL))}</span> /{" "}
-                            <span style={{ color: "#60A5FA" }}>{pct(t.defW / Math.max(1, t.defW + t.defL))}</span>
-                          </>
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                      <td className="tabular-nums">
+                      <th className="font-medium">{title(m)}</th>
+                      <td>{u ? <Bar value={u.w} max={u.w + u.l} color={US} label={`${u.w}–${u.l}`} /> : <span className="text-slate-400">–</span>}</td>
+                      <td>{t ? <Bar value={t.w} max={t.w + t.l} color={THEM} label={`${t.w}–${t.l}`} /> : <span className="text-slate-400">–</span>}</td>
+                      <td className="tabular-nums text-slate-500">
                         {t?.picked ?? 0} / {t?.banned ?? 0}
                       </td>
-                      <td>
-                        <Chip color={edge[1]} tint={edge[2]}>
-                          {edge[0]}
-                          {small ? " · small sample" : ""}
-                        </Chip>
+                      <td className="font-medium" style={{ color: edge[1] }} title={small ? "Small sample" : undefined}>
+                        {edge[0]}
+                        {small && <span className="text-slate-400">*</span>}
                       </td>
                     </tr>
                   );
@@ -246,23 +174,15 @@ function Plan({ us, them, league, scope, usScope }: { us: TeamProfile; them: Tea
           </div>
         </Card>
         <Card>
-          <SectionTitle sub={`${wins}–${total - wins} in maps overall`}>Recent results</SectionTitle>
-          <ul className="flex flex-col gap-2">
+          <SectionTitle right={<span className="text-[12.5px] text-slate-400">{wins}–{total - wins}</span>}>Recent maps</SectionTitle>
+          <ul className="flex flex-col">
             {recent.map((g) => (
-              <li key={g.gid} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
-                <span className={`flex h-8 w-8 flex-none items-center justify-center rounded-lg text-xs font-bold text-white ${g.won ? "bg-emerald-600" : "bg-rose-600"}`}>
-                  {g.won ? "W" : "L"}
+              <li key={g.gid} className="flex items-center gap-3 border-b border-slate-100 py-2 last:border-0" title={`${g.date} · ${g.event}`}>
+                <span className={`w-4 text-[12px] font-semibold ${g.won ? "text-sky-400" : "text-slate-400"}`}>{g.won ? "W" : "L"}</span>
+                <span className="min-w-0 flex-1 truncate text-[13.5px]">
+                  {title(g.map)} <span className="text-slate-400">vs</span> <span style={g.oppId === us.team.id ? { color: US } : undefined}>{g.opp}</span>
                 </span>
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate font-semibold">
-                    {title(g.map)} vs {g.opp}
-                  </span>
-                  <span className="truncate text-xs text-slate-500">
-                    {g.date} · {g.event.replace("VCT Americas - ", "")}
-                    {g.pick ? ` · ${g.pick === "us" ? "their pick" : g.pick === "them" ? "opponent pick" : "decider"}` : ""}
-                  </span>
-                </div>
-                <span className="ml-auto font-display text-lg font-bold tabular-nums">
+                <span className="tabular-nums text-[13.5px] text-slate-600">
                   {g.score}–{g.oscore}
                 </span>
               </li>
