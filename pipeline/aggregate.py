@@ -5,6 +5,7 @@ Output (all under data/generated/, gitignored):
   teams/{team_id}.json     full scouting profile for one team
   league/{circuit}.json    league averages and spreads for "What's unusual"
   games/{game_id}.json     round-by-round replay data for the round explorer
+  tracks/{team}-{map}.json movement samples of one team on one map, per round
 """
 from __future__ import annotations
 
@@ -53,8 +54,11 @@ class MapGeo:
             return None
         x, y = p
         api = self.m.get("api")
-        if api:  # official minimap transform from valorant-api.com
-            return [round(y * api["xm"] + api["xa"], 4), round(x * api["ym"] + api["ya"], 4)]
+        if api:  # official minimap transform from valorant-api.com, then quarter turns clockwise
+            u, v = y * api["xm"] + api["xa"], x * api["ym"] + api["ya"]
+            for _ in range(self.m.get("rot", 0)):
+                u, v = 1 - v, u
+            return [round(u, 4), round(v, 4)]
         u, v = y, -x
         for _ in range(self.m["rot"]):
             u, v = -v, u
@@ -113,7 +117,7 @@ def new_team():
         "op": {"holders": defaultdict(lambda: defaultdict(float)), "byBuy": defaultdict(lambda: [0, 0]), "kills_t": [0] * len(TIME_LABELS),
                "deaths_to_op": 0, "enemy_op_rounds": 0, "pickups": 0, "lost": 0, "kills_zone": Counter(), "byMapSide": defaultdict(lambda: [0, 0]),
                "src": Counter()},
-        "orbs": 0, "names": Counter(),
+        "orbs": 0, "names": Counter(), "tracks": defaultdict(list),
         # every non-passive cast, so the app can recount abilities under any round filter
         "castlog": [], "castkeys": {}, "zones": {},
     }
@@ -177,6 +181,9 @@ def main():
                 if rn is not None:
                     casts_by_round[int(rn)].append(c)
 
+            sup = sorted(g.get("trk_sup", []), key=lambda x: x[0])
+            sup_t = [x[0] for x in sup]
+
             score = Counter()
             side_wins = {t: Counter() for t in tids}
             start_side = {}
@@ -211,6 +218,7 @@ def main():
                 plant_uv = gg.uv(plant.get("p")) if plant else None
                 plant_site = gg.site(plant_uv) if plant_uv else None
                 rcasts = casts_by_round.get(rn, [])
+                trk = round_tracks(gg, r, sup, sup_t, ft, (r.get("end") or ft + 100), kills)
                 # Operator holders: bought (in inventory at barrier drop) or picked up later
                 op_hold = {pid for pid, s in pl.items() if s.get("w") == "operator"}
                 for it in r.get("items", []):
@@ -288,6 +296,7 @@ def main():
                     }
                     tm["rounds"].append(rec)
                     ri = len(tm["rounds"]) - 1
+                    tm["tracks"][m].append([ri, 0 if side == "attacker" else 1, {p: v for p, v in trk.items() if players.get(p, {}).get("team") == t}])
                     rec["oph"] = sorted(p for p in op_hold if players.get(p, {}).get("team") == t)
                     rec["ops"] = "".join(op_src[p] for p in rec["oph"])
                     for p in rec["oph"]:
@@ -471,6 +480,7 @@ def main():
                     "casts": [[round(c[0] - ft, 1), c[1], c[2], c[3], gg.uv(c[4]), gg_dir(gg, c[5]) if c[5] else None] for c in sorted(rcasts, key=lambda c: c[0]) if c[3] != "PASSIVE"],
                     "weapons": {pid: s.get("w") for pid, s in pl.items()},
                     "opsrc": op_src,
+                    "trk": trk,
                 })
             for o in g.get("orbs", []):
                 p = players.get(o[1])
@@ -538,6 +548,8 @@ def main():
             continue
         prof = build_profile(tid, tm, team_meta[tid], metrics[tid], pnames)
         write_json(f"teams/{tid}.json", prof)
+        for mp, rows in tm["tracks"].items():
+            write_json(f"tracks/{tid}-{mp}.json", {"team": tid, "map": mp, "rounds": rows})
         for p in prof["players"]:
             players_index[p["id"]] = {"id": p["id"], "name": p["name"], "team": tid}
             if p["rounds"] >= 150:
@@ -560,6 +572,56 @@ def main():
         "timeLabels": TIME_LABELS,
     })
     print("teams", len(team_meta), "players", len(players_index))
+
+
+def round_tracks(gg: MapGeo, r, sup, sup_t, ft, end, kills):
+    """Movement samples per player for one round: {pid: [t, u, v, t, u, v, ...]}, t from barrier drop.
+
+    The feed has no movement stream. Samples come from player positions on game events (a player's
+    position changes only when they are part of an event) and from the supplement frames around casts,
+    so gaps of several seconds are normal and the app interpolates between samples."""
+    died = {}
+    for k in kills:
+        died.setdefault(k["v"], k["t"])
+    pts = defaultdict(list)
+    for t, pid, x, y in r.get("trk", []):
+        pts[pid].append((t, x, y))
+    i = bisect.bisect_left(sup_t, ft - 1)
+    while i < len(sup) and sup[i][0] <= end:
+        t, pid, x, y = sup[i]
+        pts[pid].append((t, x, y))
+        i += 1
+    out = {}
+    for pid, arr in pts.items():
+        arr.sort()
+        stop = min(end, died.get(pid, end))
+        flat = []
+        last = None
+        for t, x, y in arr:
+            if t > stop + 0.3:
+                break
+            rt = t - ft
+            if rt < -0.5:
+                # before barrier drop: keep only the latest spawn position
+                last = (x, y)
+                continue
+            if not flat and last and rt > 0.5:
+                uv0 = gg.uv(last)
+                if uv0:
+                    flat += [0.0, round(uv0[0], 3), round(uv0[1], 3)]
+            uv = gg.uv((x, y))
+            if not uv:
+                continue
+            u, v = round(uv[0], 3), round(uv[1], 3)
+            if flat and abs(flat[-2] - u) < 0.002 and abs(flat[-1] - v) < 0.002:
+                continue
+            if flat and rt - flat[-3] < 0.15:
+                flat[-3:] = [round(max(rt, 0), 1), u, v]
+                continue
+            flat += [round(max(rt, 0), 1), u, v]
+        if flat:
+            out[pid] = flat
+    return out
 
 
 def gg_dir(gg: MapGeo, view):

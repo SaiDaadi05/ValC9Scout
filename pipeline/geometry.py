@@ -145,6 +145,13 @@ def build(m, P, spawn, plants):
     return meta
 
 
+def rotate(u, v, k):
+    """Quarter turns clockwise inside the unit square."""
+    for _ in range(k):
+        u, v = 1 - v, u
+    return u, v
+
+
 def official(m, api, n_samples):
     """Use the real minimap: uv = (y * xm + xa, x * ym + ya), both in 0..1 of the image."""
     src = GEN_DIR / "maps" / f"{m}.official.png"
@@ -159,8 +166,24 @@ def official(m, api, n_samples):
     canvas = Image.new("RGBA", (round(side * W), round(side * W)), (0, 0, 0, 0))
     canvas.paste(im, (round(-bx * W), round(-by * W)))
     im = canvas.resize((1000, 1000), Image.LANCZOS)
+    # turn the map so attackers spawn at the bottom and defenders at the top
+    sp_c = {c["super"].split()[0]: (c["x"], c["y"]) for c in api["callouts"] if c["region"] == "Spawn"}
     side, bx, by = float(side), float(bx), float(by)
     api = {**api, "xm": api["xm"] / side, "ym": api["ym"] / side, "xa": (api["xa"] - bx) / side, "ya": (api["ya"] - by) / side}
+    def uv0(x, y):
+        return y * api["xm"] + api["xa"], x * api["ym"] + api["ya"]
+
+    rot = 0
+    if "Attacker" in sp_c and "Defender" in sp_c:
+        best = None
+        for k in range(4):
+            au, av = rotate(*uv0(*sp_c["Attacker"]), k)
+            du, dv = rotate(*uv0(*sp_c["Defender"]), k)
+            if best is None or av - dv > best[0]:
+                best = (av - dv, k)
+        rot = best[1]
+    for _ in range(rot):
+        im = im.transpose(Image.ROTATE_270)  # 90 degrees clockwise, matching rotate()
     # recolour the white minimap for the dark theme: keep its alpha, tint floors slate and walls lighter
     a = np.array(im)
     lum = a[..., :3].mean(-1) / 255.0
@@ -174,8 +197,10 @@ def official(m, api, n_samples):
     Image.fromarray(out, "RGBA").save(buf, "PNG", optimize=True)
     (GEN_DIR / "maps" / f"{m}.png").write_bytes(buf.getvalue())
 
+
     def uv(x, y):
-        return round(y * api["xm"] + api["xa"], 4), round(x * api["ym"] + api["ya"], 4)
+        u, v = rotate(*uv0(x, y), rot)
+        return round(u, 4), round(v, 4)
 
     callouts = []
     sites, spawn = [], {}
@@ -192,7 +217,7 @@ def official(m, api, n_samples):
         callouts.append({"name": name, "u": u, "v": v})
     sites.sort(key=lambda s: s["name"])
     meta = {
-        "map": m, "rot": 0, "lo": [0, 0], "span": 1, "official": True, "api": {k: api[k] for k in ("xm", "ym", "xa", "ya")},
+        "map": m, "rot": rot, "lo": [0, 0], "span": 1, "official": True, "api": {k: api[k] for k in ("xm", "ym", "xa", "ya")},
         "sites": sites, "spawn": {"attacker": spawn.get("attacker", [0.5, 0.9]), "defender": spawn.get("defender", [0.5, 0.1])},
         "callouts": callouts, "samples": n_samples,
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { mapImage, useMapMeta } from "@/lib/useData";
 
 export interface Pt {
@@ -92,6 +92,7 @@ export function MapCanvas({
   showSites = true,
   callouts = false,
   dark = false,
+  children,
 }: {
   map: string;
   layers?: Layer[];
@@ -101,6 +102,8 @@ export function MapCanvas({
   dark?: boolean;
   /** draw the named callouts (A Main, Mid Courtyard, ...) */
   callouts?: boolean;
+  /** extra SVG drawn on top, in a 1000 x 1000 box */
+  children?: ReactNode;
 }) {
   const { data: meta, error } = useMapMeta(map);
   return (
@@ -187,6 +190,7 @@ export function MapCanvas({
               ))}
             </g>
           ))}
+        {children}
       </svg>
     </div>
   );

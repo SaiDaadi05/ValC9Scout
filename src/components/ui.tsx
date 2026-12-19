@@ -79,6 +79,7 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M4 10h16M9 3v4M15 3v4" />
     </>
   ),
+  scope: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" />,
   layers: <path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" />,
   reset: <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />,
 };

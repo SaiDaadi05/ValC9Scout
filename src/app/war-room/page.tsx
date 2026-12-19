@@ -1,31 +1,43 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Page } from "@/components/Page";
 import { MapCanvas, type Layer, type Pt } from "@/components/MapCanvas";
 import { RoundExplorer } from "@/components/RoundExplorer";
-import { QUESTIONS, QuestionAnswer, QuestionList, RoundTimeline, type Question } from "@/components/MapQuestions";
-import { Bar, Card, MiniBars, SectionTitle, Segmented, Toggle } from "@/components/ui";
+import { MovementMap } from "@/components/MovementMap";
+import { QUESTIONS, QuestionAnswer, QuestionList, type Question } from "@/components/MapQuestions";
+import { Bar, Card, Icon, MiniBars, SectionTitle, Segmented, Toggle } from "@/components/ui";
 import { ACCENT, pct, title } from "@/lib/format";
 import type { TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 import { useMatch } from "@/components/MatchContext";
 import { AgentName, useIcons } from "@/lib/icons";
 
-type SideF = "attacker" | "defender" | "both";
-type LayerKey = "kills" | "deaths" | "fk" | "plants" | "util" | "setup" | "op";
-
 const SKY: [string, string, string] = ["#0C4A6E", "#38BDF8", "#E0F2FE"];
-const GRAY: [string, string, string] = ["#334155", "#94A3B8", "#F1F5F9"];
-const LAYERS: { key: LayerKey; label: string; color: string; palette: [string, string, string] }[] = [
-  { key: "fk", label: "Opening duels", color: ACCENT, palette: SKY },
-  { key: "plants", label: "Plants", color: "#BAE6FD", palette: SKY },
-  { key: "kills", label: "Kills", color: ACCENT, palette: SKY },
-  { key: "deaths", label: "Deaths", color: "#CBD5E1", palette: GRAY },
-  { key: "util", label: "Utility", color: "#7DD3FC", palette: SKY },
-  { key: "setup", label: "Setups", color: ACCENT, palette: SKY },
-  { key: "op", label: "Operator", color: ACCENT, palette: SKY },
+
+type SideF = "attacker" | "defender" | "both";
+type View = "fk" | "plants" | "fights" | "util" | "op";
+type Phase = "all" | "early" | "mid" | "late";
+
+const VIEWS: { key: View; label: string; icon: string; what: string }[] = [
+  { key: "fk", label: "Opening duels", icon: "sword", what: "Where the first kill of each round happened." },
+  { key: "fights", label: "Kills & deaths", icon: "target", what: "Where their players got kills and where they died." },
+  { key: "util", label: "Utility", icon: "spark", what: "Where they used each ability. Zoom in on a time of the round to see their setups." },
+  { key: "plants", label: "Plants", icon: "flag", what: "Where they planted the spike on attack." },
+  { key: "op", label: "Operator", icon: "scope", what: "Where their Operator got kills and where the Operator player died." },
 ];
+
+const PHASES: { key: Phase; label: string; from: number; to: number }[] = [
+  { key: "all", label: "Whole round", from: -60, to: 200 },
+  { key: "early", label: "First 20 s", from: -60, to: 20 },
+  { key: "mid", label: "20 – 50 s", from: 20, to: 50 },
+  { key: "late", label: "After 50 s", from: 50, to: 200 },
+];
+
+/** Legend entries per view: [swatch kind, color, text]. */
+type Swatch = ["dot" | "ring" | "icon", string, string];
+
+const ADV_KEY = "scout.advanced";
 
 export default function WarRoomPage() {
   return (
@@ -35,64 +47,99 @@ export default function WarRoomPage() {
   );
 }
 
+function useAdvanced() {
+  const [adv, setAdv] = useState<{ movement: boolean; replay: boolean }>({ movement: true, replay: true });
+  useEffect(() => {
+    try {
+      const s = localStorage.getItem(ADV_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (s) setAdv((a) => ({ ...a, ...JSON.parse(s) }));
+    } catch {}
+  }, []);
+  const set = (k: "movement" | "replay") =>
+    setAdv((a) => {
+      const n = { ...a, [k]: !a[k] };
+      localStorage.setItem(ADV_KEY, JSON.stringify(n));
+      return n;
+    });
+  return [adv, set] as const;
+}
+
 function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scope: Scope }) {
   const { filters, setFilters } = useMatch();
   const icons = useIcons();
   const side: SideF = filters.side;
   const setSide = (v: SideF) => setFilters({ side: v });
-  const [mode, setMode] = useState<"heat" | "dots">("heat");
+  const [mode, setMode] = useState<"heat" | "dots">("dots");
   const [callouts, setCallouts] = useState(true);
-  const [on, setOn] = useState<Record<LayerKey, boolean>>({ kills: false, deaths: false, fk: true, plants: true, util: false, setup: false, op: false });
-  const [tMax, setTMax] = useState(120);
-  const [tMin, setTMin] = useState(-30);
+  const [view, setView] = useState<View>("fk");
+  const [phase, setPhase] = useState<Phase>("all");
+  const [adv, toggleAdv] = useAdvanced();
   const [qid, setQid] = useState<string | null>(null);
   const q = QUESTIONS.find((x) => x.id === qid) ?? null;
   const pick = (x: Question) => {
+    if (x.id === qid) {
+      setQid(null);
+      return;
+    }
     setQid(x.id);
     setSide(x.side);
-    setTMin(x.from);
-    setTMax(x.to);
-    setMode("dots");
-    setOn({ kills: true, deaths: true, fk: false, plants: x.id === "a3", util: true, setup: false, op: false });
+    setPhase(x.phase);
+    setView(x.view);
   };
   const activeMap = scope.map ?? "";
   const sp = them.spatial[activeMap];
   const { roundOk, playerOk } = scope;
+  const ph = PHASES.find((p) => p.key === phase)!;
   // side is already part of the round filter; points without a round link still check it here
   const sideOk = (s: 0 | 1, ri?: number) => roundOk(ri) && (side === "both" || (side === "attacker" ? s === 0 : s === 1));
-  const tOk = (t: number) => t >= tMin && t <= tMax;
-  const pOk = playerOk;
+  const tOk = (t: number) => t >= ph.from && t < ph.to;
 
-  const layers: Layer[] = useMemo(() => {
-    if (!sp) return [];
-    const out: Layer[] = [];
-    const add = (key: LayerKey, pts: Pt[]) => {
-      const L = LAYERS.find((l) => l.key === key)!;
-      out.push({ id: key, kind: mode, points: pts, color: L.color, palette: L.palette, opacity: mode === "heat" ? 0.8 : 0.9 });
-    };
-    if (on.kills) add("kills", sp.kills.filter((k) => sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])).map((k) => ({ u: k[0], v: k[1], r: 6, title: `${them.names[k[5]] ?? ""} ${k[4] ?? ""} ${k[2]}s` })));
-    if (on.deaths) add("deaths", sp.deaths.filter((k) => sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])).map((k) => ({ u: k[0], v: k[1], r: 6, title: `${them.names[k[5]] ?? ""} died ${k[2]}s` })));
-    if (on.fk) {
+  const { layer, legend, count } = useMemo(() => {
+    const L = (pts: Pt[]): Layer => ({ id: view, kind: mode, points: pts, color: ACCENT, palette: SKY, opacity: mode === "heat" ? 0.8 : 0.92 });
+    const none = { layer: null as Layer | null, legend: [] as Swatch[], count: "" };
+    if (!sp) return none;
+    const nm = (pid: string) => them.names[pid] ?? "";
+    if (view === "fk") {
       const pts: Pt[] = [];
-      for (const k of sp.kills) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: ACCENT, title: `Opening kill by ${them.names[k[5]] ?? ""} (${k[4]}) at ${k[2]}s` });
-      for (const k of sp.deaths) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: "#E2E8F0", ring: true, title: `Opening death: ${them.names[k[5]] ?? ""} at ${k[2]}s` });
-      add("fk", pts);
+      for (const k of sp.kills) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && playerOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: ACCENT, title: `${clock(k[2])} opening kill by ${nm(k[5])} (${title(k[4])})` });
+      const won = pts.length;
+      for (const k of sp.deaths) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && playerOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: "#E2E8F0", ring: true, title: `${clock(k[2])} opening death: ${nm(k[5])}` });
+      return { layer: L(pts), legend: [["dot", ACCENT, `They won the duel (${won})`], ["ring", "#E2E8F0", `They lost it, dot = where their player died (${pts.length - won})`]] as Swatch[], count: `${pts.length} opening duels` };
     }
-    if (on.plants && side !== "defender") add("plants", sp.plants.filter((p) => roundOk(p[5]) && tOk(p[2])).map((p) => ({ u: p[0], v: p[1], r: 7, color: p[4] ? ACCENT : "#64748B", title: `${p[3]} plant at ${p[2]}s, round ${p[4] ? "won" : "lost"}` })));
-    if (on.util) {
-      const cs = sp.casts.filter((c) => sideOk(c[3], c[9]) && tOk(c[2]) && pOk(c[6]));
+    if (view === "fights") {
+      const k = sp.kills.filter((x) => sideOk(x[3], x[8]) && tOk(x[2]) && playerOk(x[5])).map((x) => ({ u: x[0], v: x[1], r: 6, color: ACCENT, title: `${clock(x[2])} ${nm(x[5])} killed with ${title(x[4])}` }));
+      const d = sp.deaths.filter((x) => sideOk(x[3], x[8]) && tOk(x[2]) && playerOk(x[5])).map((x) => ({ u: x[0], v: x[1], r: 6, color: "#94A3B8", ring: true, title: `${clock(x[2])} ${nm(x[5])} died` }));
+      return { layer: L([...d, ...k]), legend: [["dot", ACCENT, `Kill: where their player stood when they got the kill (${k.length})`], ["ring", "#94A3B8", `Death: where their player died (${d.length})`]] as Swatch[], count: `${k.length} kills and ${d.length} deaths` };
+    }
+    if (view === "util") {
+      const cs = sp.casts.filter((c) => sideOk(c[3], c[9]) && tOk(c[2]) && playerOk(c[6]));
       // with few enough casts, show each one as its ability icon
-      const big = mode === "dots" && cs.length <= 250;
-      add("util", cs.map((c) => {
+      const big = mode === "dots" && cs.length <= 300;
+      const pts = cs.map((c) => {
         const ic = big ? icons.ability(c[4]) : null;
-        return { u: c[0], v: c[1], r: ic ? 12 : 5, icon: ic?.src, color: ic ? "#1E293B" : "#7DD3FC", title: `${title(c[5])} ${ic?.name ?? title(c[4])} ${c[2]}s` };
-      }));
+        return { u: c[0], v: c[1], r: ic ? 12 : 5, icon: ic?.src, color: ic ? "#1E293B" : "#7DD3FC", title: `${c[2] < 0 ? "Buy phase" : clock(c[2])} ${nm(c[6])} (${title(c[5])}): ${ic?.name ?? title(c[4])}` };
+      });
+      return { layer: L(pts), legend: [[big ? "icon" : "dot", "#7DD3FC", big ? "Each icon is one ability, where it was used. Hover for who and when." : "Each dot is one ability. Narrow the time or filters to see icons."]] as Swatch[], count: `${cs.length} abilities` };
     }
-    if (on.setup && side !== "attacker") add("setup", sp.setup.filter((s) => roundOk(s[4]) && pOk(s[3])).map((s) => ({ u: s[0], v: s[1], r: 6, title: `${them.names[s[3]] ?? ""} at ${s[2]}s` })));
-    if (on.op) add("op", sp.op.filter((o) => sideOk(o[3], o[6]) && tOk(o[2]) && pOk(o[4])).map((o) => ({ u: o[0], v: o[1], r: 8, color: o[5] ? ACCENT : "#1F2937", ring: !o[5], title: `${them.names[o[4]] ?? ""} ${o[5] ? "Operator kill" : "died holding the Operator"} at ${o[2]}s` })));
-    return out;
+    if (view === "plants") {
+      const ps = sp.plants.filter((p) => roundOk(p[5]) && tOk(p[2]) && side !== "defender");
+      const w = ps.filter((p) => p[4]).length;
+      return {
+        layer: L(ps.map((p) => ({ u: p[0], v: p[1], r: 7, color: p[4] ? ACCENT : "#64748B", title: `${clock(p[2])} plant on ${p[3]}, round ${p[4] ? "won" : "lost"}` }))),
+        legend: [["dot", ACCENT, `Plant, round won (${w})`], ["dot", "#64748B", `Plant, round lost (${ps.length - w})`]] as Swatch[],
+        count: side === "defender" ? "Plants only happen on attack: switch the side to Attack or Both" : `${ps.length} plants`,
+      };
+    }
+    const os = sp.op.filter((o) => sideOk(o[3], o[6]) && tOk(o[2]) && playerOk(o[4]));
+    const k = os.filter((o) => o[5]).length;
+    return {
+      layer: L(os.map((o) => ({ u: o[0], v: o[1], r: 8, color: o[5] ? ACCENT : "#E2E8F0", ring: !o[5], title: `${clock(o[2])} ${nm(o[4])}: ${o[5] ? "Operator kill" : "died holding the Operator"}` }))),
+      legend: [["dot", ACCENT, `Operator kill, where the shooter stood (${k})`], ["ring", "#E2E8F0", `Operator player died here (${os.length - k})`]] as Swatch[],
+      count: `${k} Operator kills`,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sp, on, side, mode, tMin, tMax, scope, them, icons]);
+  }, [sp, view, side, mode, phase, scope, them, icons]);
 
   const rounds = scope.rounds;
   const atk = rounds.filter((r) => r.side === "attacker");
@@ -146,54 +193,60 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
     <>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,1fr)]">
         <Card className="self-start xl:sticky xl:top-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {LAYERS.map((l) => (
-              <Toggle key={l.key} on={on[l.key]} color={l.color} onClick={() => setOn((o) => ({ ...o, [l.key]: !o[l.key] }))}>
-                {l.label}
-              </Toggle>
-            ))}
-            <div className="ml-auto flex items-center gap-2">
-              <Toggle on={callouts} color="#CBD5E1" onClick={() => setCallouts((c) => !c)}>
-                Callouts
-              </Toggle>
-              <Segmented value={mode} onChange={setMode} options={[{ value: "heat", label: "Heat" }, { value: "dots", label: "Dots" }]} />
-            </div>
-          </div>
-          <MapCanvas map={activeMap} layers={layers} callouts={callouts} />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-slate-500">
-            <div className="flex gap-1" role="group" aria-label="Round time">
-              {[
-                ["Early", -30, 20],
-                ["Mid", 20, 50],
-                ["Late", 50, 120],
-                ["Any time", -30, 120],
-              ].map(([l, a, b]) => {
-                const sel = tMin === a && tMax === b;
+          <div className="flex flex-col gap-2">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Show on the map</span>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Map view">
+              {VIEWS.map((v) => {
+                const on = v.key === view;
                 return (
-                  <button key={l as string} aria-pressed={sel} onClick={() => { setTMin(a as number); setTMax(b as number); }} className={`rounded-md px-2.5 py-1 font-medium ${sel ? "bg-slate-200 text-slate-950" : "bg-canvas hover:text-slate-800"}`}>
-                    {l}
+                  <button
+                    key={v.key}
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setView(v.key)}
+                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[13.5px] font-semibold transition-colors ${on ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-500 hover:text-slate-800"}`}
+                  >
+                    <Icon name={v.icon} size={15} />
+                    {v.label}
                   </button>
                 );
               })}
             </div>
-            <label className="flex items-center gap-2">
-              <span className="w-16 text-right tabular-nums">{tMin < 0 ? "Buy" : `${tMin}s`}</span>
-              <input aria-label="From" className="w-24" type="range" min={-30} max={100} step={5} value={tMin} onChange={(e) => setTMin(Math.min(+e.target.value, tMax - 5))} />
-              <input aria-label="To" className="w-24" type="range" min={-25} max={120} step={5} value={tMax} onChange={(e) => setTMax(Math.max(+e.target.value, tMin + 5))} />
-              <span className="w-10 tabular-nums">{tMax >= 100 ? "End" : `${tMax}s`}</span>
-            </label>
-            {on.fk && (
-              <span className="ml-auto">
-                <b style={{ color: ACCENT }}>●</b> their opening kill <b className="ml-2 text-slate-700">○</b> death
-              </span>
-            )}
+            <p className="text-[13.5px] text-slate-600">{VIEWS.find((v) => v.key === view)!.what}</p>
           </div>
-          <RoundTimeline sp={sp} side={side} from={tMin} to={tMax} />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[12px] text-slate-400">When in the round</span>
+            <Segmented value={phase} onChange={setPhase} options={PHASES.map((p) => ({ value: p.key, label: p.label }))} />
+          </div>
+          <MapCanvas map={activeMap} layers={layer && layer.points.length ? [layer] : []} callouts={callouts} />
+          <div className="flex flex-col gap-1.5">
+            {legend.map(([k, c, text]) => (
+              <span key={text} className="flex items-center gap-2 text-[13px] text-slate-700">
+                {k === "dot" && <span className="h-3 w-3 flex-none rounded-full border border-[#0B1120]" style={{ background: c }} />}
+                {k === "ring" && <span className="h-3 w-3 flex-none rounded-full border-[3px] bg-[#0B1120]" style={{ borderColor: c }} />}
+                {k === "icon" && <span className="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-slate-200 text-slate-600"><Icon name="spark" size={11} /></span>}
+                {text}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-[12.5px] text-slate-500">
+            <span>
+              {count}
+              {side !== "both" ? ` on ${side === "attacker" ? "attack" : "defense"}` : ""}
+              {phase !== "all" ? `, ${ph.label.toLowerCase()}` : ""}
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <Toggle on={callouts} color="#CBD5E1" onClick={() => setCallouts((c) => !c)}>
+                Callouts
+              </Toggle>
+              <Segmented value={mode} onChange={setMode} options={[{ value: "dots", label: "Each event" }, { value: "heat", label: "Heat map" }]} />
+            </div>
+          </div>
         </Card>
 
         <div className="flex flex-col gap-5">
           <Card>
-            <SectionTitle>Questions</SectionTitle>
+            <SectionTitle sub="Pick a question: the map switches to the view, side and time that answer it, and a short answer appears here.">Quick answers</SectionTitle>
             <QuestionList active={qid} onPick={pick} />
           </Card>
           {q && <QuestionAnswer q={q} them={them} map={activeMap} rounds={rounds} />}
@@ -268,7 +321,29 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
         </div>
       </div>
 
-      <RoundExplorer key={activeMap} them={them} us={us} map={activeMap} scope={scope} />
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 bg-panel px-5 py-3">
+        <span className="font-display text-[17px] font-semibold uppercase tracking-wide text-slate-950">Advanced</span>
+        <span className="text-[13px] text-slate-500">Turn on the deeper views you want to see.</span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Switch on={adv.movement} onClick={() => toggleAdv("movement")} label="Movement across rounds" />
+          <Switch on={adv.replay} onClick={() => toggleAdv("replay")} label="Round replay" />
+        </div>
+      </div>
+      {adv.movement && <MovementMap key={`mv${activeMap}`} them={them} map={activeMap} scope={scope} />}
+      {adv.replay && <RoundExplorer key={activeMap} them={them} us={us} map={activeMap} scope={scope} />}
     </>
+  );
+}
+
+const clock = (s: number) => (s < 0 ? "Buy" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+
+function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={onClick} className="flex items-center gap-2 rounded-lg bg-canvas px-3 py-2 text-[13px] font-medium text-slate-700">
+      <span className={`relative h-5 w-9 rounded-full transition-colors ${on ? "bg-sky-400" : "bg-slate-200"}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+      </span>
+      {label}
+    </button>
   );
 }
