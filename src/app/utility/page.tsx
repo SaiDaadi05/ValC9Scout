@@ -3,14 +3,22 @@
 import { useMemo, useState } from "react";
 import { Page } from "@/components/Page";
 import { MapCanvas, type Line } from "@/components/MapCanvas";
-import { Bar, Card, MiniBars, SectionTitle, Stacked, Stat } from "@/components/ui";
+import { Bar, Card, SectionTitle, Segmented, Stacked, Stat } from "@/components/ui";
 import { ACCENT, num, pct, SLOT_KEY, SLOT_ORDER, title } from "@/lib/format";
 import type { AbilityRow, League, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 import { abilitiesInScope, agentPoolInScope } from "@/lib/abilities";
 import { AbilityName, AgentName, useIcons } from "@/lib/icons";
 
-const TIME_LABELS = ["Buy", "0-10", "10-20", "20-30", "30-45", "45-60", "60-80", "80-100", "100+"];
+type PhaseKey = "all" | "buy" | "early" | "mid" | "late";
+const PHASES: { key: PhaseKey; label: string; from: number; to: number }[] = [
+  { key: "all", label: "Whole round", from: -60, to: 999 },
+  { key: "buy", label: "Buy phase", from: -60, to: 0 },
+  { key: "early", label: "0–20 s", from: 0, to: 20 },
+  { key: "mid", label: "20–50 s", from: 20, to: 50 },
+  { key: "late", label: "50 s+", from: 50, to: 999 },
+];
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const SITU_COLOR: Record<string, string> = { "Execute / entry": "#38BDF8", "Post-plant": "#0284C7", "Site hold": "#64748B", Retake: "#CBD5E1" };
 
 export default function UtilityPage() {
@@ -45,6 +53,8 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
     return [...c.entries()].sort((a, b) => b[1] - a[1]);
   })();
   const [mapSel, setMapSel] = useState<string | null>(null);
+  const [castSide, setCastSide] = useState<"both" | "attacker" | "defender">("both");
+  const [phase, setPhase] = useState<PhaseKey>("all");
   const map = mapsForAgent.find(([m]) => m === mapSel)?.[0] ?? mapsForAgent[0]?.[0];
   const ults = all.filter((a) => a.slot === "ULTIMATE").sort((a, b) => b.casts - a.casts);
   // league per-round rates are season-wide, so only compare when nothing narrows the rounds
@@ -95,14 +105,25 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
       .sort((a, b) => b.utilPr - a.utilPr);
   }, [them, scope]);
   const selAbility = sel?.ability;
+  const timing = (() => {
+    const out: [number, 0 | 1][] = [];
+    for (const [m, sp] of Object.entries(them.spatial)) {
+      if (scope.map && m !== scope.map) continue;
+      for (const c of sp.casts) if (c[5] === agent && c[4] === selAbility && scope.roundOk(c[9]) && scope.playerOk(c[6])) out.push([c[2], c[3]]);
+    }
+    return out;
+  })();
   const icons = useIcons();
   const castPts = (() => {
     if (!map || !selAbility) return { pts: [], lines: [] as Line[] };
-    const cs = them.spatial[map].casts.filter((c) => c[5] === agent && c[4] === selAbility && scope.roundOk(c[9]) && scope.playerOk(c[6]));
-    const lines: Line[] = cs.slice(0, 220).filter((c) => c[8]).map((c) => ({ a: [c[0], c[1]] as [number, number], b: [c[0] + c[8]![0] * 0.045, c[1] + c[8]![1] * 0.045] as [number, number], color: c[3] === 0 ? ACCENT : "#94A3B8", width: 2, arrow: true }));
+    const ph = PHASES.find((p) => p.key === phase)!;
+    const cs = them.spatial[map].casts.filter(
+      (c) => c[5] === agent && c[4] === selAbility && scope.roundOk(c[9]) && scope.playerOk(c[6]) && (castSide === "both" || (castSide === "attacker" ? c[3] === 0 : c[3] === 1)) && c[2] >= ph.from && c[2] < ph.to,
+    );
+    const lines: Line[] = (cs.length > 120 ? [] : cs).filter((c) => c[8]).map((c) => ({ a: [c[0], c[1]] as [number, number], b: [c[0] + c[8]![0] * 0.045, c[1] + c[8]![1] * 0.045] as [number, number], color: c[3] === 0 ? ACCENT : "#94A3B8", width: 2, arrow: true }));
     const icon = icons.ability(selAbility)?.src;
     const big = icon && cs.length <= 160;
-    return { pts: cs.map((c) => ({ u: c[0], v: c[1], r: big ? 11 : 5, icon: big ? icon : undefined, color: c[3] === 0 ? ACCENT : "#94A3B8", title: `${them.names[c[6]] ?? ""} ${c[2]}s` })), lines };
+    return { pts: cs.map((c) => ({ u: c[0], v: c[1], r: big ? 12 : 6, icon: big ? icon : undefined, color: c[3] === 0 ? ACCENT : "#94A3B8", title: `${them.names[c[6]] ?? ""}, ${c[3] === 0 ? "attack" : "defense"}, ${c[2] < 0 ? "buy phase" : clock(c[2])}` })), lines };
   })();
 
   return (
@@ -116,7 +137,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
       </div>
 
       <Card>
-        <SectionTitle sub="Pick an agent. The number is maps played on it.">Pick an agent</SectionTitle>
+        <SectionTitle step="1" hint="Everything below is for this agent. The number is maps they played on it.">Pick an agent</SectionTitle>
         <div className="flex flex-wrap gap-2">
           {agents.map((a) => {
             const on = a.agent === agent;
@@ -148,7 +169,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
       )}
 
       <Card>
-        <SectionTitle sub={`Uses per round on ${title(agent)}. Timing bins: ${TIME_LABELS.join(", ")} seconds. Click a row to map it.`}>{title(agent)} abilities</SectionTitle>
+        <SectionTitle step="3" hint={`How much they use each ${title(agent)} ability compared with every ${title(agent)} in the league. Click a row to see it on the map above.`}>{title(agent)} abilities vs the league</SectionTitle>
         <div className="overflow-x-auto">
           <table className="t min-w-[820px]">
             <thead>
@@ -159,7 +180,6 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                 <th title="Compared with every player on this agent in the league">vs league</th>
                 <th>Attack / defense</th>
                 <th title="Share of casts before the first kill of the round">Before 1st kill</th>
-                <th title="When in the round it gets used, from buy phase to 100s+">When used</th>
                 <th title="Round win % in rounds where it was used">Round win % when used</th>
               </tr>
             </thead>
@@ -169,7 +189,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                 const d = lg ? r.perRound / lg - 1 : null;
                 const on = sel?.ability === r.ability;
                 return (
-                  <tr key={r.ability + r.slot} onClick={() => setAbil(r.ability)} className={`cursor-pointer ${on ? "bg-slate-50" : ""}`}>
+                  <tr key={r.ability + r.slot} onClick={() => { setAbil(r.ability); document.getElementById("where-when")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`cursor-pointer ${on ? "bg-slate-50" : ""}`}>
                     <td>
                       <span className={`flex h-7 w-7 items-center justify-center rounded-md font-semibold ${on ? "bg-sky-400 text-[#0B1120]" : "bg-slate-100 text-slate-700"}`}>
                         {SLOT_KEY[r.slot] ?? "?"}
@@ -193,9 +213,6 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                       {num(r.atkPerRound, 2)} <span className="text-slate-400">/</span> {num(r.defPerRound, 2)}
                     </td>
                     <td className="tabular-nums">{pct(r.preContact / r.casts)}</td>
-                    <td className="w-[230px]">
-                      <MiniBars values={r.time} color={on ? ACCENT : "#64748B"} height={26} />
-                    </td>
                     <td className="tabular-nums">{pct(r.usedWon / Math.max(1, r.usedRounds))}</td>
                   </tr>
                 );
@@ -205,62 +222,102 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
         </div>
       </Card>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]">
-        <Card>
-          <SectionTitle sub="Arrows show aim. Blue is attack, gray is defense.">{sel ? <>Where they use <AbilityName name={sel.ability} size={18} /></> : "Where they use it"}</SectionTitle>
-          <div className="flex flex-wrap gap-1.5">
-            {mapsForAgent.map(([m, n]) => (
-              <button key={m} onClick={() => setMapSel(m)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
-                {title(m)} {n}
-              </button>
-            ))}
-          </div>
-          {map ? <MapCanvas map={map} layers={[{ id: "c", kind: "dots", points: castPts.pts, color: ACCENT, opacity: 0.75 }]} lines={castPts.lines} /> : <div className="text-slate-500">No positions.</div>}
-        </Card>
-        <div className="flex flex-col gap-5">
-          {sel && (
-            <Card>
-              <SectionTitle>Zones</SectionTitle>
-              {Object.entries(sel.zones).map(([z, n]) => (
-                <div key={z} className="grid grid-cols-[110px_1fr] items-center gap-2 text-[13px]">
-                  <span className="font-semibold">{z}</span>
-                  <Bar value={n} max={Math.max(...Object.values(sel.zones))} color={ACCENT} width="100%" label={n} />
-                </div>
-              ))}
-            </Card>
-          )}
-          <Card>
-            <SectionTitle>Ultimates</SectionTitle>
-            {ults.slice(0, 8).map((u) => {
-              const parts = Object.entries(u.situ).map(([k, v]) => ({ label: k, value: v, color: SITU_COLOR[k] ?? "#94A3B8" }));
+      {sel && (
+        <Card id="where-when">
+          <SectionTitle
+            step="2"
+            hint="Pick an ability: where they use it, and when in the round they throw it."
+            right={
+              <div className="flex flex-wrap gap-1.5">
+                {mapsForAgent.map(([m, n]) => (
+                  <button key={m} onClick={() => setMapSel(m)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
+                    {title(m)} {n}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            Where and when
+          </SectionTitle>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Ability">
+            {rows.map((r) => {
+              const on = sel.ability === r.ability;
               return (
-                <div key={u.agent + u.ability + u.slot} className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between text-[13px]">
-                    <span>
-                      <AgentName name={u.agent} size={18} hideName /> <AbilityName name={u.ability} size={16} />
-                    </span>
-                    <span className="text-slate-500 tabular-nums">
-                      {u.casts} · {pct(u.usedWon / Math.max(1, u.usedRounds))} won
-                    </span>
-                  </div>
-                  <Stacked parts={parts} />
-                </div>
+                <button key={r.ability + r.slot} role="radio" aria-checked={on} onClick={() => setAbil(r.ability)} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[13.5px] font-semibold ${on ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-600 hover:text-slate-900"}`}>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded text-[11px] ${on ? "bg-[#0B1120]/20" : "bg-slate-100"}`}>{SLOT_KEY[r.slot] ?? "?"}</span>
+                  <AbilityName name={r.ability} size={18} />
+                  <span className={`text-[12px] font-medium tabular-nums ${on ? "text-[#0B1120]/70" : "text-slate-400"}`}>{num(r.perRound, 2)}/rd</span>
+                </button>
               );
             })}
-            <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-              {Object.entries(SITU_COLOR).map(([k, c]) => (
-                <span key={k} className="flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />
-                  {k}
-                </span>
-              ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented value={castSide} onChange={setCastSide} options={[{ value: "both", label: "Both sides" }, { value: "attacker", label: "Attack" }, { value: "defender", label: "Defense" }]} />
+            <Segmented value={phase} onChange={setPhase} options={PHASES.map((p) => ({ value: p.key, label: p.label }))} />
+          </div>
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
+            <div className="flex flex-col gap-2">
+              {map ? <MapCanvas map={map} callouts layers={[{ id: "c", kind: "dots", points: castPts.pts, color: ACCENT, opacity: 0.9 }]} lines={castPts.lines} /> : <div className="text-slate-500">No positions.</div>}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-slate-600">
+                <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: ACCENT }} /> Used on attack</span>
+                <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-slate-400" /> Used on defense</span>
+                <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-slate-400" /> arrow = where they aimed</span>
+                <span className="text-slate-400">{castPts.pts.length} uses shown · hover a dot for who and when</span>
+              </div>
             </div>
-          </Card>
-        </div>
-      </div>
+            <div className="flex flex-col gap-4">
+              <WhenThrown casts={timing} phase={PHASES.find((p) => p.key === phase)!} />
+              <div className="grid grid-cols-3 gap-2">
+                <MiniStat label="Before first kill" value={pct(sel.preContact / Math.max(1, sel.casts))} />
+                <MiniStat label="After the plant" value={pct(sel.postPlant / Math.max(1, sel.casts))} />
+                <MiniStat label="Round won when used" value={pct(sel.usedWon / Math.max(1, sel.usedRounds))} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Where it lands</span>
+                {Object.entries(sel.zones).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([z, n]) => (
+                  <div key={z} className="grid grid-cols-[120px_1fr] items-center gap-2 text-[13px]">
+                    <span className="truncate font-medium">{z}</span>
+                    <Bar value={n} max={Math.max(...Object.values(sel.zones))} color={ACCENT} width="100%" label={n} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Card>
-        <SectionTitle>Who carries the utility</SectionTitle>
+        <SectionTitle step="4" hint="When each team uses its ultimate: on entry, holding a site, after the plant, or on a retake.">Ultimates</SectionTitle>
+        <div className="grid gap-3 md:grid-cols-2">
+          {ults.slice(0, 8).map((u) => {
+            const parts = Object.entries(u.situ).map(([k, v]) => ({ label: k, value: v, color: SITU_COLOR[k] ?? "#94A3B8" }));
+            return (
+              <div key={u.agent + u.ability + u.slot} className="flex flex-col gap-1">
+                <div className="flex items-baseline justify-between text-[13px]">
+                  <span>
+                    <AgentName name={u.agent} size={18} hideName /> <AbilityName name={u.ability} size={16} />
+                  </span>
+                  <span className="text-slate-500 tabular-nums">
+                    {u.casts} used · {pct(u.usedWon / Math.max(1, u.usedRounds))} won
+                  </span>
+                </div>
+                <Stacked parts={parts} />
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+          {Object.entries(SITU_COLOR).map(([k, c]) => (
+            <span key={k} className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />
+              {k}
+            </span>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle step="5" hint="Each player's utility per round and the abilities they use most.">Who carries the utility</SectionTitle>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {carriers.slice(0, 6).map((p) => (
             <div key={p.id} className="flex flex-col gap-2 rounded-lg bg-canvas p-3">
@@ -282,5 +339,80 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
         </div>
       </Card>
     </>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col rounded-lg bg-canvas px-3 py-2">
+      <span className="text-[11.5px] text-slate-400">{label}</span>
+      <span className="font-display text-[20px] font-semibold tabular-nums text-slate-950">{value}</span>
+    </div>
+  );
+}
+
+const BIN = 5;
+const BINS = 21; // buy phase, then 0-5 ... 95-100
+
+/** When in the round an ability is thrown: attack above the line, defense below, 5-second bars. */
+function WhenThrown({ casts, phase }: { casts: [number, 0 | 1][]; phase: { from: number; to: number; label: string } }) {
+  const bins = [new Array(BINS).fill(0), new Array(BINS).fill(0)];
+  const times: number[][] = [[], []];
+  for (const [t, s] of casts) {
+    const i = t < 0 ? 0 : Math.min(BINS - 1, 1 + Math.floor(t / BIN));
+    bins[s][i]++;
+    times[s].push(t);
+  }
+  const max = Math.max(1, ...bins[0], ...bins[1]);
+  const W = 14;
+  const H = 46;
+  const x = (t: number) => (t < 0 ? 0 : (1 + Math.min(t, (BINS - 1) * BIN) / BIN) * W);
+  const q = (a: number[], p: number) => {
+    const s = [...a].sort((m, n) => m - n);
+    return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null;
+  };
+  const fmt = (t: number | null) => (t === null ? "–" : t < 0 ? "buy phase" : clock(t));
+  const line = (s: 0 | 1) => {
+    const n = times[s].length;
+    if (!n) return null;
+    const buy = times[s].filter((t) => t < 0).length;
+    return (
+      <span>
+        <b className="text-slate-900">{s === 0 ? "Attack" : "Defense"}</b>: usually at <b className="text-slate-900">{fmt(q(times[s], 0.5))}</b>, half between {fmt(q(times[s], 0.25))} and {fmt(q(times[s], 0.75))}
+        {buy / n > 0.15 ? `, ${Math.round((buy / n) * 100)}% in the buy phase` : ""}.
+      </span>
+    );
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">When they throw it</span>
+      <svg viewBox={`0 0 ${BINS * W} ${H * 2 + 18}`} className="w-full">
+        <rect x={x(Math.max(-1, phase.from))} y={0} width={Math.max(0, Math.min(BINS * W, x(Math.min(phase.to, 200)) + (phase.to > 100 ? W : 0)) - x(Math.max(-1, phase.from)))} height={H * 2} fill="#38BDF81A" />
+        {bins[0].map((v, i) => (
+          <rect key={`a${i}`} x={i * W + 1} y={H - (v / max) * H} width={W - 2} height={(v / max) * H} rx={2} fill={ACCENT} />
+        ))}
+        {bins[1].map((v, i) => (
+          <rect key={`d${i}`} x={i * W + 1} y={H + 1} width={W - 2} height={(v / max) * H} rx={2} fill="#94A3B8" />
+        ))}
+        <line x1={0} x2={BINS * W} y1={H} y2={H} stroke="#475569" />
+        {[
+          [-1, "Buy"],
+          [20, "0:20"],
+          [40, "0:40"],
+          [60, "1:00"],
+          [80, "1:20"],
+        ].map(([t, l]) => (
+          <text key={l} x={(t as number) < 0 ? 1 : x(t as number)} y={H * 2 + 14} fontSize={10} fill="#94A3B8">
+            {l}
+          </text>
+        ))}
+      </svg>
+      <div className="flex flex-col gap-1 text-[13px] text-slate-600">
+        {line(0)}
+        {line(1)}
+        {!casts.length && <span>No uses in this selection.</span>}
+      </div>
+      <span className="text-[11.5px] text-slate-400">Bars above the line: attack. Below: defense. Each bar is 5 seconds.</span>
+    </div>
   );
 }

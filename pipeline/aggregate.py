@@ -578,12 +578,20 @@ def main():
     print("teams", len(team_meta), "players", len(players_index))
 
 
-def approach(f, t_end, span=10.0):
-    """Samples of one track in the `span` seconds up to t_end, with times relative to t_end."""
+def approach(f, t_end, span=12.0):
+    """Samples of one track in the `span` seconds up to t_end, plus the last one before them (where the
+    player was coming from), with times relative to t_end."""
     out = []
+    before = None
     for i in range(0, len(f), 3):
-        if t_end - span - 2 <= f[i] <= t_end + 0.3:
+        if f[i] < t_end - span:
+            before = i
+        elif f[i] <= t_end + 0.3:
+            if before is not None and not out:
+                out += [round(f[before] - t_end, 1), f[before + 1], f[before + 2]]
             out += [round(f[i] - t_end, 1), f[i + 1], f[i + 2]]
+    if not out and before is not None:
+        out = [round(f[before] - t_end, 1), f[before + 1], f[before + 2]]
     return out
 
 

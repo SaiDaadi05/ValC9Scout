@@ -25,7 +25,20 @@ export function useIcons() {
     const a = data?.agents[name.toLowerCase()];
     return a ? `/api/data/icons/${a.file}.png` : null;
   };
-  return { ready: !!data, ability, agent };
+  /** Every agent with its abilities, for pickers. */
+  const agents = (): { key: string; name: string; role: string | null; src: string; abilities: { slot: string; name: string; src: string | null }[] }[] =>
+    Object.entries(data?.agents ?? {})
+      .map(([key, a]) => ({
+        key,
+        name: a.name,
+        role: a.role,
+        src: `/api/data/icons/${a.file}.png`,
+        abilities: ["GRENADE", "ABILITY_1", "ABILITY_2", "ULTIMATE"]
+          .filter((sl) => a.slots[sl])
+          .map((sl) => ({ slot: sl, name: ability(a.slots[sl])?.name ?? a.slots[sl], src: ability(a.slots[sl])?.src ?? null })),
+      }))
+      .sort((x, y) => x.name.localeCompare(y.name));
+  return { ready: !!data, ability, agent, agents };
 }
 
 /** Ability name with its in-game icon. */
