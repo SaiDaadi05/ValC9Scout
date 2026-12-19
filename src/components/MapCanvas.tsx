@@ -11,6 +11,8 @@ export interface Pt {
   title?: string;
   ring?: boolean;
   label?: string;
+  /** image drawn inside the dot, such as an ability icon */
+  icon?: string;
 }
 
 export interface Layer {
@@ -88,6 +90,7 @@ export function MapCanvas({
   lines = [],
   className = "",
   showSites = true,
+  callouts = false,
   dark = false,
 }: {
   map: string;
@@ -96,12 +99,14 @@ export function MapCanvas({
   className?: string;
   showSites?: boolean;
   dark?: boolean;
+  /** draw the named callouts (A Main, Mid Courtyard, ...) */
+  callouts?: boolean;
 }) {
   const { data: meta, error } = useMapMeta(map);
   return (
     <div className={`relative aspect-square w-full overflow-hidden rounded-xl ${dark ? "bg-slate-900" : "bg-slate-50"} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mapImage(map)} alt={`${map} layout drawn from match positions`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+      <img src={mapImage(map)} alt={`${map} minimap`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
       {error && <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">No map layout for {map}</div>}
       {layers
         .filter((l) => l.kind === "heat" && l.points.length)
@@ -117,17 +122,25 @@ export function MapCanvas({
         {showSites &&
           meta?.sites.map((s) => (
             <g key={s.name}>
-              <text x={s.u * 1000} y={s.v * 1000 + 14} textAnchor="middle" fontSize="44" fontWeight="800" fill="#F1F5F9" opacity="0.7" fontFamily="var(--font-display)">
+              <text x={s.u * 1000} y={s.v * 1000 + 14} textAnchor="middle" fontSize="44" fontWeight="700" fill="#F1F5F9" opacity="0.55" fontFamily="var(--font-display)">
                 {s.name}
               </text>
             </g>
           ))}
+        {meta && callouts &&
+          meta.callouts
+            ?.filter((c) => !c.name.endsWith("Spawn") && !/^[ABC] Site$/.test(c.name))
+            .map((c) => (
+              <text key={c.name} x={c.u * 1000} y={c.v * 1000} textAnchor="middle" fontSize="15" fontWeight="600" fill="#CBD5E1" opacity="0.75" stroke="#0B1120" strokeWidth="4" paintOrder="stroke" fontFamily="var(--font-inter)">
+                {c.name}
+              </text>
+            ))}
         {meta && showSites && (
           <>
-            <text x={meta.spawn.attacker[0] * 1000} y={meta.spawn.attacker[1] * 1000 + 50} textAnchor="middle" fontSize="20" fontWeight="700" fill="#94A3B8" opacity="0.8">
+            <text x={meta.spawn.attacker[0] * 1000} y={meta.spawn.attacker[1] * 1000 + 6} textAnchor="middle" fontSize="18" fontWeight="700" fill="#94A3B8" opacity="0.85" stroke="#0B1120" strokeWidth="4" paintOrder="stroke">
               ATK SPAWN
             </text>
-            <text x={meta.spawn.defender[0] * 1000} y={meta.spawn.defender[1] * 1000 - 30} textAnchor="middle" fontSize="20" fontWeight="700" fill="#94A3B8" opacity="0.8">
+            <text x={meta.spawn.defender[0] * 1000} y={meta.spawn.defender[1] * 1000 + 6} textAnchor="middle" fontSize="18" fontWeight="700" fill="#94A3B8" opacity="0.85" stroke="#0B1120" strokeWidth="4" paintOrder="stroke">
               DEF SPAWN
             </text>
           </>
@@ -162,6 +175,9 @@ export function MapCanvas({
                   >
                     {p.title && <title>{p.title}</title>}
                   </circle>
+                  {p.icon && (
+                    <image href={p.icon} x={p.u * 1000 - (p.r ?? 7) * 0.72} y={p.v * 1000 - (p.r ?? 7) * 0.72} width={(p.r ?? 7) * 1.44} height={(p.r ?? 7) * 1.44} style={{ pointerEvents: "none" }} />
+                  )}
                   {p.label && (
                     <text x={p.u * 1000} y={p.v * 1000 - (p.r ?? 7) - 6} textAnchor="middle" fontSize="20" fontWeight="700" fill="#F1F5F9" stroke="#0B1120" strokeWidth="5" paintOrder="stroke">
                       {p.label}

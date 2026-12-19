@@ -9,7 +9,7 @@ VALORANT match prep for coaches. Pick your team and the opponent in the left pan
 - **Maps**
   - **War room**: heatmaps of kills, deaths, opening duels, plants, utility, defender setups and Operator kills, round-time window, map questions, and a round explorer that replays every kill, ability (with aim direction) and plant.
   - **Utility**: every ability of every agent: casts per round (vs the league on all rounds), attack and defense split, share before the first kill, timing, win % when used, hot zones, cast positions with aim arrows, an ultimate tracker and who carries the utility.
-  - **Operator**: who holds it, how often by map, side and buy, kills per round, opening kills, deaths holding it, win % with and without it, when and where it kills, and how to play against it.
+  - **Operator**: who holds it, where each Operator came from (bought, kept, or picked up: pickups are inferred because the feed has no pickup events), how often by map, side and buy, kills per round, opening kills, deaths holding it, win % with and without it, when and where it kills, and how to play against it.
 - **Economy**: buy types and win % by side, buy-vs-buy matrix, what they do after pistols, and a round-by-round economy flow.
 - **Players**: a short scout card per player (K/D, kills, damage, first kills, KAST and one note), plus the full table.
 - **Board**: a tactic board to draw on.
@@ -59,7 +59,8 @@ If the page looks unstyled or panels overlap after a `git pull`, stop the dev se
 ## How it works
 
 - `pipeline/extract.py` streams each series feed and its ability supplement into a compact extract.
-- `pipeline/geometry.py` draws every map from player positions (there are no map images in the data), rotates it so attackers spawn at the bottom and finds bomb sites by clustering plant positions. Site letters are inferred left to right; override them in `pipeline/common.py` (`SITE_ORDER`).
+- `pipeline/assets.py` downloads the official minimaps (with their in-game to minimap transform and named callouts) and agent and ability icons from [valorant-api.com](https://valorant-api.com) into the gitignored `data/generated/`. GRID positions use the same in-game coordinates, so kills, casts and plants land on the real map, and zones use the real callout names.
+- `pipeline/geometry.py` uses those minimaps; if they could not be downloaded it falls back to drawing every map from player positions (there are no map images in the data), rotates it so attackers spawn at the bottom and finds bomb sites by clustering plant positions. Site letters are inferred left to right; override them in `pipeline/common.py` (`SITE_ORDER`).
 - `pipeline/aggregate.py` builds per-team profiles, league baselines and round replays in `data/generated/`. Every map point, cast and per-player round line carries its round index, so the app can recount everything under any filter. Rebuild the data after pulling this version.
 - The Next.js app (`src/`) reads those files through `/api/data/...`.
 

@@ -6,6 +6,7 @@ import { ACCENT, AGENT_ROLE, num, pct, title } from "@/lib/format";
 import type { League, Player, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 import { playersInScope } from "@/lib/players";
+import { AgentName } from "@/lib/icons";
 import { useMemo } from "react";
 
 export default function PlayersPage() {
@@ -67,7 +68,7 @@ function Players({ them, league, scope }: { them: TeamProfile; league: League | 
                 <div className="flex flex-col">
                   <span className="text-[17px] font-semibold text-slate-950">{p.name}</span>
                   <span className="text-[12.5px] text-slate-400" title={p.agents.slice(0, 4).map((a) => `${title(a.agent)} ${pct(a.rounds / p.rounds)}`).join(", ")}>
-                    {title(main)} · {role(p)}
+                    <AgentName name={main} size={18} /> · {role(p)}
                   </span>
                 </div>
                 <div className="flex flex-col items-end">
@@ -118,7 +119,7 @@ function Players({ them, league, scope }: { them: TeamProfile; league: League | 
                 <tr key={p.id}>
                   <th className="font-semibold">{p.name}</th>
                   <td className="text-slate-500">
-                    {title(p.agents[0]?.agent)}
+                    <AgentName name={p.agents[0]?.agent} size={18} />
                   </td>
                   <td className="tabular-nums">{num(p.kpr, 2)}</td>
                   <td className="tabular-nums">{num(p.adr, 0)}</td>

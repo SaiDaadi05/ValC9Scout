@@ -52,6 +52,9 @@ class MapGeo:
         if not p or not self.m:
             return None
         x, y = p
+        api = self.m.get("api")
+        if api:  # official minimap transform from valorant-api.com
+            return [round(y * api["xm"] + api["xa"], 4), round(x * api["ym"] + api["ya"], 4)]
         u, v = y, -x
         for _ in range(self.m["rot"]):
             u, v = -v, u
@@ -65,9 +68,13 @@ class MapGeo:
         return best["name"]
 
     def zone(self, uvp):
-        if not uvp or not self.m or not self.m["sites"]:
+        if not uvp or not self.m:
             return "Unknown"
         u, v = uvp
+        if self.m.get("callouts"):  # nearest named callout on the real map
+            return min(self.m["callouts"], key=lambda c: (c["u"] - u) ** 2 + (c["v"] - v) ** 2)["name"]
+        if not self.m["sites"]:
+            return "Unknown"
         ds = sorted(((math.hypot(u - s["u"], v - s["v"]), s) for s in self.m["sites"]), key=lambda x: x[0])
         d0, s0 = ds[0]
         if d0 < s0["r"] * 1.15:
@@ -104,7 +111,8 @@ def new_team():
                                        "preContact": 0, "dmg": 0, "kills": 0, "winWhenUsed": [0, 0], "situ": Counter(), "zones": Counter()}),
         "agent_rounds": Counter(), "agent_rounds_side": Counter(), "agent_maps": Counter(), "comps": defaultdict(Counter),
         "op": {"holders": defaultdict(lambda: defaultdict(float)), "byBuy": defaultdict(lambda: [0, 0]), "kills_t": [0] * len(TIME_LABELS),
-               "deaths_to_op": 0, "enemy_op_rounds": 0, "pickups": 0, "lost": 0, "kills_zone": Counter(), "byMapSide": defaultdict(lambda: [0, 0])},
+               "deaths_to_op": 0, "enemy_op_rounds": 0, "pickups": 0, "lost": 0, "kills_zone": Counter(), "byMapSide": defaultdict(lambda: [0, 0]),
+               "src": Counter()},
         "orbs": 0, "names": Counter(),
         # every non-passive cast, so the app can recount abilities under any round filter
         "castlog": [], "castkeys": {}, "zones": {},
@@ -183,6 +191,8 @@ def main():
                     teams[t]["comps"][m][comp] += 1
 
             prev_win = {}
+            # previous round, for working out where an Operator came from
+            prev = None  # {"rn", "sides", "op", "died", "op_died"}
             for rn, r in rounds:
                 ft = r["ft"]
                 sides = {t: r["teams"][t]["side"] for t in tids if t in r["teams"]}
@@ -207,6 +217,27 @@ def main():
                     if it[3] == "operator" and it[2] == "up":
                         op_hold.add(it[1])
                 op_bought = {pid for pid, s in pl.items() if s.get("w") == "operator"}
+                # The feed has no pickup events, so the source of each Operator is inferred:
+                #   k = kept: had it last round on the same side and survived
+                #   a = picked up after last round: survived last round, an Operator holder died in it, no Operator last round
+                #   m = picked up mid-round: an Operator kill by a player who had no Operator at barrier drop
+                #   b = bought: everything else at barrier drop
+                died_now = {k["v"] for k in kills}
+                mid_op = {k["k"] for k in kills if k["w"] == "operator" and k["k"] not in op_bought}
+                op_hold |= mid_op
+                op_src = {}
+                for pid in op_hold:
+                    if pid in mid_op:
+                        op_src[pid] = "m"
+                        continue
+                    team_id = players.get(pid, {}).get("team")
+                    same = bool(prev and prev["rn"] == rn - 1 and prev["sides"].get(team_id) == sides.get(team_id))
+                    if same and pid in prev["op"] and pid not in prev["died"]:
+                        op_src[pid] = "k"
+                    elif same and pid not in prev["died"] and prev["op_died"]:
+                        op_src[pid] = "a"
+                    else:
+                        op_src[pid] = "b"
                 # alive tracking for clutches + trades
                 alive = {t: {pid for pid in pl if players.get(pid, {}).get("team") == t} for t in tids}
                 deaths_t = {}
@@ -258,6 +289,9 @@ def main():
                     tm["rounds"].append(rec)
                     ri = len(tm["rounds"]) - 1
                     rec["oph"] = sorted(p for p in op_hold if players.get(p, {}).get("team") == t)
+                    rec["ops"] = "".join(op_src[p] for p in rec["oph"])
+                    for p in rec["oph"]:
+                        tm["op"]["src"][op_src[p]] += 1
                     # per-player line for this round: [pid, k, died, fk, fd, kast, traded, dmg, hs, hits, util, ult, clutch, opk]
                     rps = {}
                     rec["ps"] = rps
@@ -365,6 +399,7 @@ def main():
                             oh["fd"] += int(bool(first and first["v"] == pid))
                             if pid in op_bought:
                                 oh["bought"] += 1
+                            oh["src_" + op_src[pid]] += 1
                     # --- damage
                     for dm in r["dmg"]:
                         a_id, v_id, src, part, amt = dm[1], dm[2], dm[3], dm[4], dm[5]
@@ -426,6 +461,7 @@ def main():
                             tm["op"]["lost"] += 1
                 for t in tids:
                     prev_win[t] = win == t
+                prev = {"rn": rn, "sides": dict(sides), "op": set(op_hold), "died": died_now, "op_died": bool(op_hold & died_now)}
                 # replay round (both teams)
                 replay_rounds.append({
                     "rn": rn, "sides": sides, "win": win, "wt": r.get("wtype"), "dur": round((r.get("end") or ft) - ft, 1),
@@ -434,6 +470,7 @@ def main():
                     "kills": [[round(k["t"] - ft, 1), k["k"], k["v"], k["w"], gg.uv(k["kp"]), gg.uv(k["vp"])] for k in kills],
                     "casts": [[round(c[0] - ft, 1), c[1], c[2], c[3], gg.uv(c[4]), gg_dir(gg, c[5]) if c[5] else None] for c in sorted(rcasts, key=lambda c: c[0]) if c[3] != "PASSIVE"],
                     "weapons": {pid: s.get("w") for pid, s in pl.items()},
+                    "opsrc": op_src,
                 })
             for o in g.get("orbs", []):
                 p = players.get(o[1])
@@ -739,6 +776,7 @@ def build_profile(tid, tm, meta, metrics, pnames):
     op_out = {
         "holders": op_holders, "byBuy": {k: v for k, v in op["byBuy"].items()}, "killsTime": op["kills_t"],
         "deathsToOp": op["deaths_to_op"], "enemyOpRounds": op["enemy_op_rounds"], "pickups": op["pickups"], "lost": op["lost"],
+        "src": {k: op["src"][k] for k in "bkam"},
         "killZones": [{"side": s, "zone": z, "n": n} for (s, z), n in op["kills_zone"].most_common(14)],
         "byMapSide": [{"map": m, "side": s, "rounds": v[0], "op": v[1]} for (m, s), v in op["byMapSide"].items()],
     }

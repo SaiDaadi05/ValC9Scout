@@ -1,8 +1,9 @@
-"""Build a minimap for every map from where players stand when things happen.
+"""Minimap and coordinate transform for every map.
 
-The GRID data has no map images or site names. We draw each map's walkable area from the
-density of kill and ability-cast positions, rotate it so attackers spawn at the bottom,
-and find bomb sites by clustering plant positions.
+Preferred: the official minimap from valorant-api.com (downloaded by assets.py) with its
+published in-game -> minimap transform and named callouts (sites, spawns, "A Main", ...).
+Fallback when those assets are missing: draw the walkable area from the density of kill
+and ability-cast positions and find bomb sites by clustering plant positions.
 
 Output: data/generated/maps/{map}.json and {map}.png
 """
@@ -16,7 +17,7 @@ from PIL import Image, ImageFilter
 from scipy import ndimage
 from scipy.cluster.vq import kmeans2
 
-from common import SITE_COUNT, SITE_ORDER, iter_extracts, write_json
+from common import SITE_COUNT, SITE_ORDER, iter_extracts, load_json, write_json
 from config import GEN_DIR
 
 N = 320  # density grid
@@ -144,10 +145,73 @@ def build(m, P, spawn, plants):
     return meta
 
 
+def official(m, api, n_samples):
+    """Use the real minimap: uv = (y * xm + xa, x * ym + ya), both in 0..1 of the image."""
+    src = GEN_DIR / "maps" / f"{m}.official.png"
+    im = Image.open(src).convert("RGBA")
+    # crop to a square around the drawn map so it fills the frame, and fold the crop into the transform
+    W = im.size[0]
+    ys, xs = np.nonzero(np.array(im)[..., 3] > 10)
+    x0, x1, y0, y1 = xs.min() / W, (xs.max() + 1) / W, ys.min() / W, (ys.max() + 1) / W
+    side = max(x1 - x0, y1 - y0) * 1.04
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    bx, by = cx - side / 2, cy - side / 2
+    canvas = Image.new("RGBA", (round(side * W), round(side * W)), (0, 0, 0, 0))
+    canvas.paste(im, (round(-bx * W), round(-by * W)))
+    im = canvas.resize((1000, 1000), Image.LANCZOS)
+    side, bx, by = float(side), float(bx), float(by)
+    api = {**api, "xm": api["xm"] / side, "ym": api["ym"] / side, "xa": (api["xa"] - bx) / side, "ya": (api["ya"] - by) / side}
+    # recolour the white minimap for the dark theme: keep its alpha, tint floors slate and walls lighter
+    a = np.array(im)
+    lum = a[..., :3].mean(-1) / 255.0
+    out = np.zeros_like(a)
+    floor = np.array([36, 48, 68], float)
+    wall = np.array([120, 138, 164], float)
+    mix = np.clip((lum - 0.55) / 0.45, 0, 1)[..., None]
+    out[..., :3] = (floor * (1 - mix) + wall * mix).astype("uint8")
+    out[..., 3] = a[..., 3]
+    buf = io.BytesIO()
+    Image.fromarray(out, "RGBA").save(buf, "PNG", optimize=True)
+    (GEN_DIR / "maps" / f"{m}.png").write_bytes(buf.getvalue())
+
+    def uv(x, y):
+        return round(y * api["xm"] + api["xa"], 4), round(x * api["ym"] + api["ya"], 4)
+
+    callouts = []
+    sites, spawn = [], {}
+    for c in api["callouts"]:
+        u, v = uv(c["x"], c["y"])
+        name = c["region"] if c["super"] in ("Mid",) and c["region"] != "Mid" else (c["region"] if c["region"].startswith(c["super"]) else f"{c['super']} {c['region']}")
+        if c["super"] == "Mid":
+            name = "Mid" if c["region"] == "Mid" else f"Mid {c['region']}"
+        if c["region"] == "Spawn":
+            spawn["attacker" if c["super"].startswith("Attacker") else "defender"] = [u, v]
+            name = "Attacker Spawn" if c["super"].startswith("Attacker") else "Defender Spawn"
+        if c["region"] == "Site" and c["super"] in "ABC":
+            sites.append({"name": c["super"], "u": u, "v": v, "r": 0.06})
+        callouts.append({"name": name, "u": u, "v": v})
+    sites.sort(key=lambda s: s["name"])
+    meta = {
+        "map": m, "rot": 0, "lo": [0, 0], "span": 1, "official": True, "api": {k: api[k] for k in ("xm", "ym", "xa", "ya")},
+        "sites": sites, "spawn": {"attacker": spawn.get("attacker", [0.5, 0.9]), "defender": spawn.get("defender", [0.5, 0.1])},
+        "callouts": callouts, "samples": n_samples,
+    }
+    write_json(f"maps/{m}.json", meta)
+    return meta
+
+
 def main():
     pts, spawn, plants = collect()
+    api_maps = {}
+    p = GEN_DIR / "assets" / "maps.json"
+    if p.exists():
+        api_maps = load_json(p)
     for m in sorted(pts):
         if len(pts[m]) < 3000:
+            continue
+        if m in api_maps and (GEN_DIR / "maps" / f"{m}.official.png").exists():
+            meta = official(m, api_maps[m], len(pts[m]))
+            print(m, "official minimap, sites", [s["name"] for s in meta["sites"]], "callouts", len(meta["callouts"]))
             continue
         meta = build(m, pts[m], spawn[m], plants[m])
         print(m, "rot", meta["rot"], "sites", [s["name"] for s in meta["sites"]], "samples", meta["samples"])

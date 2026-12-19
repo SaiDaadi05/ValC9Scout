@@ -2,6 +2,11 @@ import type { MapMeta } from "./types";
 
 /** Same zone naming as the pipeline (pipeline/aggregate.py MapGeo.zone). */
 export function zoneOf(meta: MapMeta | undefined, u: number, v: number): string {
+  if (meta?.callouts?.length) {
+    let best = meta.callouts[0];
+    for (const c of meta.callouts) if ((c.u - u) ** 2 + (c.v - v) ** 2 < (best.u - u) ** 2 + (best.v - v) ** 2) best = c;
+    return best.name;
+  }
   if (!meta || !meta.sites.length) return "Unknown";
   const ds = meta.sites.map((s) => ({ d: Math.hypot(u - s.u, v - s.v), s })).sort((a, b) => a.d - b.d);
   const { d: d0, s: s0 } = ds[0];

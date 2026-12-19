@@ -11,29 +11,37 @@ import { Icon } from "./ui";
 import { ACCENT, THEM_COLOR, US_COLOR } from "@/lib/format";
 import type { TeamMeta } from "@/lib/types";
 
-function TeamSelect({ value, onChange, teams, label, dot }: { value: string; onChange: (v: string) => void; teams: TeamMeta[]; label: string; dot: string }) {
+function TeamSelect({ value, onChange, teams, label, color }: { value: string; onChange: (v: string) => void; teams: TeamMeta[]; label: string; color: string }) {
   const vct = teams.filter((t) => t.circuit === "vct");
   const gc = teams.filter((t) => t.circuit === "gc");
+  const cur = teams.find((t) => t.id === value);
   return (
-    <label className="flex items-center gap-2">
-      <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: dot }} aria-hidden />
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full min-w-0 truncate rounded-md border border-transparent bg-transparent py-1 pr-1 text-[14px] font-semibold text-slate-900 outline-none hover:border-slate-200 focus:border-sky-400"
-      >
+    <label className="group relative flex cursor-pointer items-center gap-3 rounded-lg bg-canvas px-3 py-2.5 transition-colors hover:bg-slate-50" style={{ boxShadow: `inset 3px 0 0 ${color}` }}>
+      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-md font-display text-[15px] font-bold" style={{ background: `${color}22`, color }}>
+        {(cur?.name ?? "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase()}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em]" style={{ color }}>
+          {label}
+        </span>
+        <span className="truncate font-display text-[17px] font-semibold leading-tight text-slate-950">{cur?.name ?? "Pick a team"}</span>
+        {cur && <span className="text-[11.5px] text-slate-400">{cur.maps} maps scouted</span>}
+      </span>
+      <span className="text-slate-400 group-hover:text-slate-700">
+        <Icon name="chevron" size={16} />
+      </span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
         <optgroup label="VCT Americas and Masters">
           {vct.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.name}
+              {t.name} ({t.maps} maps)
             </option>
           ))}
         </optgroup>
         <optgroup label="Game Changers">
           {gc.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.name}
+              {t.name} ({t.maps} maps)
             </option>
           ))}
         </optgroup>
@@ -112,13 +120,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       <aside
         aria-label="Matchup and filters"
-        className={`scroll-thin fixed inset-y-0 left-[76px] z-30 flex w-[248px] flex-none flex-col gap-6 overflow-y-auto border-r border-slate-100 bg-panel px-4 py-5 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sideOpen ? "translate-x-0" : "-translate-x-[calc(100%+76px)]"} ${print ? "lg:hidden" : ""}`}
+        className={`scroll-thin fixed inset-y-0 left-[76px] z-30 flex w-[268px] flex-none flex-col gap-6 overflow-y-auto border-r border-slate-100 bg-panel px-4 py-5 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sideOpen ? "translate-x-0" : "-translate-x-[calc(100%+76px)]"} ${print ? "lg:hidden" : ""}`}
       >
-        <div className="flex flex-col gap-1">
-          <TeamSelect label="Our team" value={usId} onChange={setUs} teams={teams} dot={US_COLOR} />
-          <span className="pl-[18px] text-[11px] text-slate-400">vs</span>
-          <TeamSelect label="Opponent" value={themId} onChange={setThem} teams={teams} dot={THEM_COLOR} />
-        </div>
+        <section aria-label="Matchup" className="flex flex-col gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Matchup</span>
+          <div className="relative flex flex-col gap-1.5">
+            <TeamSelect label="Your team" value={usId} onChange={setUs} teams={teams} color={US_COLOR} />
+            <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-200 bg-panel px-2 py-0.5 font-display text-[11px] font-bold tracking-wider text-slate-500">VS</span>
+            <TeamSelect label="Scouting" value={themId} onChange={setThem} teams={teams} color={THEM_COLOR} />
+          </div>
+        </section>
         {hasFilters && <FilterPanel page={page} />}
       </aside>
 
