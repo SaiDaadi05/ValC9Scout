@@ -70,6 +70,8 @@ export interface RoundRow {
   after: boolean | null | undefined;
   /** players holding an Operator this round (bought or picked up) */
   oph?: string[];
+  /** one OpSource letter per entry of oph */
+  ops?: string;
   /** one line per player: see PlayerRound */
   ps?: PlayerRound[];
 }
@@ -181,7 +183,15 @@ export interface OpHolder {
   fk: number;
   fd: number;
   bought: number;
+  /** rounds by where the Operator came from (see OpSource) */
+  src_b?: number;
+  src_k?: number;
+  src_a?: number;
+  src_m?: number;
 }
+
+/** b bought, k kept from last round, a picked up after last round (inferred), m picked up mid-round (inferred) */
+export type OpSource = "b" | "k" | "a" | "m";
 
 export interface Operator {
   holders: OpHolder[];
@@ -191,6 +201,8 @@ export interface Operator {
   enemyOpRounds: number;
   killZones: { side: Side; zone: string; n: number }[];
   byMapSide: { map: string; side: Side; rounds: number; op: number }[];
+  /** holder-rounds by source */
+  src?: Record<OpSource, number>;
 }
 
 /** [u, v, t, side(0 atk / 1 def), weapon, playerId, firstKill, roundWon, roundIndex] */
@@ -256,6 +268,9 @@ export interface MapMeta {
   span: number;
   sites: { name: string; u: number; v: number; r: number }[];
   spawn: { attacker: [number, number]; defender: [number, number] };
+  /** true when the image is the official minimap (valorant-api.com) */
+  official?: boolean;
+  callouts?: { name: string; u: number; v: number }[];
 }
 
 export interface ReplayRound {
@@ -273,6 +288,7 @@ export interface ReplayRound {
   /** [t, player, ability, slot, uv, aim] */
   casts: [number, string, string, string | null, [number, number] | null, [number, number] | null][];
   weapons: Record<string, string | null>;
+  opsrc?: Record<string, OpSource>;
 }
 
 export interface Replay {

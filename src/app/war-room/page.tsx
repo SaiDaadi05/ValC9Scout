@@ -10,6 +10,7 @@ import { ACCENT, pct, title } from "@/lib/format";
 import type { TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 import { useMatch } from "@/components/MatchContext";
+import { AgentName, useIcons } from "@/lib/icons";
 
 type SideF = "attacker" | "defender" | "both";
 type LayerKey = "kills" | "deaths" | "fk" | "plants" | "util" | "setup" | "op";
@@ -36,9 +37,11 @@ export default function WarRoomPage() {
 
 function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scope: Scope }) {
   const { filters, setFilters } = useMatch();
+  const icons = useIcons();
   const side: SideF = filters.side;
   const setSide = (v: SideF) => setFilters({ side: v });
   const [mode, setMode] = useState<"heat" | "dots">("heat");
+  const [callouts, setCallouts] = useState(true);
   const [on, setOn] = useState<Record<LayerKey, boolean>>({ kills: false, deaths: false, fk: true, plants: true, util: false, setup: false, op: false });
   const [tMax, setTMax] = useState(120);
   const [tMin, setTMin] = useState(-30);
@@ -76,12 +79,20 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
       add("fk", pts);
     }
     if (on.plants && side !== "defender") add("plants", sp.plants.filter((p) => roundOk(p[5]) && tOk(p[2])).map((p) => ({ u: p[0], v: p[1], r: 7, color: p[4] ? ACCENT : "#64748B", title: `${p[3]} plant at ${p[2]}s, round ${p[4] ? "won" : "lost"}` })));
-    if (on.util) add("util", sp.casts.filter((c) => sideOk(c[3], c[9]) && tOk(c[2]) && pOk(c[6])).map((c) => ({ u: c[0], v: c[1], r: 5, color: "#7DD3FC", title: `${title(c[5])} ${title(c[4])} ${c[2]}s` })));
+    if (on.util) {
+      const cs = sp.casts.filter((c) => sideOk(c[3], c[9]) && tOk(c[2]) && pOk(c[6]));
+      // with few enough casts, show each one as its ability icon
+      const big = mode === "dots" && cs.length <= 250;
+      add("util", cs.map((c) => {
+        const ic = big ? icons.ability(c[4]) : null;
+        return { u: c[0], v: c[1], r: ic ? 12 : 5, icon: ic?.src, color: ic ? "#1E293B" : "#7DD3FC", title: `${title(c[5])} ${ic?.name ?? title(c[4])} ${c[2]}s` };
+      }));
+    }
     if (on.setup && side !== "attacker") add("setup", sp.setup.filter((s) => roundOk(s[4]) && pOk(s[3])).map((s) => ({ u: s[0], v: s[1], r: 6, title: `${them.names[s[3]] ?? ""} at ${s[2]}s` })));
     if (on.op) add("op", sp.op.filter((o) => sideOk(o[3], o[6]) && tOk(o[2]) && pOk(o[4])).map((o) => ({ u: o[0], v: o[1], r: 8, color: o[5] ? ACCENT : "#1F2937", ring: !o[5], title: `${them.names[o[4]] ?? ""} ${o[5] ? "Operator kill" : "died holding the Operator"} at ${o[2]}s` })));
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sp, on, side, mode, tMin, tMax, scope, them]);
+  }, [sp, on, side, mode, tMin, tMax, scope, them, icons]);
 
   const rounds = scope.rounds;
   const atk = rounds.filter((r) => r.side === "attacker");
@@ -141,11 +152,14 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
                 {l.label}
               </Toggle>
             ))}
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <Toggle on={callouts} color="#CBD5E1" onClick={() => setCallouts((c) => !c)}>
+                Callouts
+              </Toggle>
               <Segmented value={mode} onChange={setMode} options={[{ value: "heat", label: "Heat" }, { value: "dots", label: "Dots" }]} />
             </div>
           </div>
-          <MapCanvas map={activeMap} layers={layers} />
+          <MapCanvas map={activeMap} layers={layers} callouts={callouts} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-slate-500">
             <div className="flex gap-1" role="group" aria-label="Round time">
               {[
@@ -241,7 +255,12 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
             <SectionTitle>Compositions</SectionTitle>
             {comps.map((c) => (
               <div key={c.agents.join()} className="flex items-center gap-3 text-[13px]">
-                <span className="min-w-0 flex-1 text-slate-700">{c.agents.join(" · ")}</span>
+                <span className="flex min-w-0 flex-1 flex-wrap gap-1.5 text-slate-700">
+                  {c.agents.map((a) => (
+                    <AgentName key={a} name={a} size={22} hideName />
+                  ))}
+                  <span className="ml-1 self-center text-[12px] text-slate-400">{c.agents.join(", ")}</span>
+                </span>
                 <span className="text-[12px] tabular-nums text-slate-400">{c.n}</span>
               </div>
             ))}

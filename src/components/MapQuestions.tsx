@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import { Card, Chip, SectionTitle } from "./ui";
 import { useMapMeta } from "@/lib/useData";
+import { AbilityName, AgentName } from "@/lib/icons";
 import { zoneOf } from "@/lib/zones";
-import { num, pct, title } from "@/lib/format";
+import { num, pct } from "@/lib/format";
 import type { RoundRow, Spatial, TeamProfile } from "@/lib/types";
 
 export interface Question {
@@ -138,7 +139,7 @@ export function QuestionAnswer({ q, them, map, rounds }: { q: Question; them: Te
         {ans.ul.map((u) => (
           <div key={u.agent + u.ab} className="flex justify-between">
             <span>
-              <b className="font-medium text-slate-900">{title(u.agent)}</b> · {title(u.ab)}
+              <AgentName name={u.agent} size={16} hideName /> <AbilityName name={u.ab} size={16} className="font-medium text-slate-900" />
             </span>
             <span className="tabular-nums text-slate-600">{num(u.n / Math.max(1, ans.nr), 1)} per round</span>
           </div>

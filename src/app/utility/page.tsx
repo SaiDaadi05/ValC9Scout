@@ -8,6 +8,7 @@ import { ACCENT, num, pct, SLOT_KEY, SLOT_ORDER, title } from "@/lib/format";
 import type { AbilityRow, League, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 import { abilitiesInScope, agentPoolInScope } from "@/lib/abilities";
+import { AbilityName, AgentName, useIcons } from "@/lib/icons";
 
 const TIME_LABELS = ["Buy", "0-10", "10-20", "20-30", "30-45", "45-60", "60-80", "80-100", "100+"];
 const SITU_COLOR: Record<string, string> = { "Execute / entry": "#38BDF8", "Post-plant": "#0284C7", "Site hold": "#64748B", Retake: "#CBD5E1" };
@@ -48,6 +49,23 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
   const ults = all.filter((a) => a.slot === "ULTIMATE").sort((a, b) => b.casts - a.casts);
   // league per-round rates are season-wide, so only compare when nothing narrows the rounds
   const lgPer = (r: AbilityRow) => (scope.narrowed ? null : league?.abilityPerRound[`${r.agent}|${r.ability}|${r.slot}`] ?? null);
+  const takeaways = (() => {
+    const out: string[] = [];
+    const withLg = rows.map((r) => ({ r, lg: lgPer(r) })).filter((x) => x.lg && x.r.casts >= 15);
+    const hi = [...withLg].sort((a, b) => b.r.perRound / b.lg! - a.r.perRound / a.lg!)[0];
+    if (hi && hi.r.perRound / hi.lg! > 1.15) out.push(`They use ${title(hi.r.ability)} ${pct(hi.r.perRound / hi.lg! - 1)} more than the average ${title(agent)}.`);
+    const lo = [...withLg].sort((a, b) => a.r.perRound / a.lg! - b.r.perRound / b.lg!)[0];
+    if (lo && lo !== hi && lo.r.perRound / lo.lg! < 0.85) out.push(`${title(lo.r.ability)} is used ${pct(1 - lo.r.perRound / lo.lg!)} less than the league average.`);
+    const entry = [...rows].filter((r) => r.casts >= 15).sort((a, b) => b.preContact / b.casts - a.preContact / a.casts)[0];
+    if (entry && entry.preContact / entry.casts > 0.6) out.push(`${pct(entry.preContact / entry.casts)} of ${title(entry.ability)} casts come before the first kill: it is how they open the round.`);
+    const pp = [...rows].filter((r) => r.casts >= 15).sort((a, b) => b.postPlant / b.casts - a.postPlant / a.casts)[0];
+    if (pp && pp.postPlant / pp.casts > 0.25) out.push(`${title(pp.ability)} is saved for after the plant ${pct(pp.postPlant / pp.casts)} of the time. Expect it on retakes.`);
+    if (sel?.zones) {
+      const z = Object.entries(sel.zones).sort((a, b) => b[1] - a[1])[0];
+      if (z) out.push(`Most ${title(sel.ability)} casts land in ${z[0]}.`);
+    }
+    return out.slice(0, 3);
+  })();
   const carriers = useMemo(() => {
     const per = new Map<string, { rounds: number; util: number; ult: number; abil: Map<number, number> }>();
     for (const r of scope.rounds)
@@ -77,11 +95,14 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
       .sort((a, b) => b.utilPr - a.utilPr);
   }, [them, scope]);
   const selAbility = sel?.ability;
+  const icons = useIcons();
   const castPts = (() => {
     if (!map || !selAbility) return { pts: [], lines: [] as Line[] };
     const cs = them.spatial[map].casts.filter((c) => c[5] === agent && c[4] === selAbility && scope.roundOk(c[9]) && scope.playerOk(c[6]));
     const lines: Line[] = cs.slice(0, 220).filter((c) => c[8]).map((c) => ({ a: [c[0], c[1]] as [number, number], b: [c[0] + c[8]![0] * 0.045, c[1] + c[8]![1] * 0.045] as [number, number], color: c[3] === 0 ? ACCENT : "#94A3B8", width: 2, arrow: true }));
-    return { pts: cs.map((c) => ({ u: c[0], v: c[1], r: 5, color: c[3] === 0 ? ACCENT : "#94A3B8", title: `${them.names[c[6]] ?? ""} ${c[2]}s` })), lines };
+    const icon = icons.ability(selAbility)?.src;
+    const big = icon && cs.length <= 160;
+    return { pts: cs.map((c) => ({ u: c[0], v: c[1], r: big ? 11 : 5, icon: big ? icon : undefined, color: c[3] === 0 ? ACCENT : "#94A3B8", title: `${them.names[c[6]] ?? ""} ${c[2]}s` })), lines };
   })();
 
   return (
@@ -95,7 +116,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
       </div>
 
       <Card>
-        <SectionTitle sub="Pick an agent. The number is maps played on it.">Agent</SectionTitle>
+        <SectionTitle sub="Pick an agent. The number is maps played on it.">Pick an agent</SectionTitle>
         <div className="flex flex-wrap gap-2">
           {agents.map((a) => {
             const on = a.agent === agent;
@@ -105,12 +126,26 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                 onClick={() => { setAgent(a.agent); setAbil(null); setMapSel(null); }}
                 className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${on ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-600 hover:text-slate-900"}`}
               >
-                {title(a.agent)} <span className={on ? "text-[#0B1120]/60" : "text-slate-400"}>{a.maps}</span>
+                <AgentName name={a.agent} size={20} /> <span className={on ? "text-[#0B1120]/60" : "text-slate-400"}>{a.maps}</span>
               </button>
             );
           })}
         </div>
       </Card>
+
+      {takeaways.length > 0 && (
+        <Card className="gap-2.5">
+          <SectionTitle>What stands out on {title(agent)}</SectionTitle>
+          <ul className="grid gap-2.5 md:grid-cols-3">
+            {takeaways.map((t) => (
+              <li key={t} className="flex gap-2.5 rounded-lg bg-canvas px-3 py-2.5 text-[13.5px] leading-snug text-slate-700">
+                <span className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-sky-400" />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <SectionTitle sub={`Uses per round on ${title(agent)}. Timing bins: ${TIME_LABELS.join(", ")} seconds. Click a row to map it.`}>{title(agent)} abilities</SectionTitle>
@@ -120,12 +155,12 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
               <tr>
                 <th>Key</th>
                 <th>Ability</th>
-                <th>Per round</th>
-                <th>vs league</th>
+                <th title="Casts per round played on this agent">Uses / round</th>
+                <th title="Compared with every player on this agent in the league">vs league</th>
                 <th>Attack / defense</th>
-                <th title="Share of casts before the first kill of the round">Before first kill</th>
-                <th>Timing</th>
-                <th title="Round win % in rounds where it was used">Win % used</th>
+                <th title="Share of casts before the first kill of the round">Before 1st kill</th>
+                <th title="When in the round it gets used, from buy phase to 100s+">When used</th>
+                <th title="Round win % in rounds where it was used">Round win % when used</th>
               </tr>
             </thead>
             <tbody>
@@ -140,7 +175,9 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                         {SLOT_KEY[r.slot] ?? "?"}
                       </span>
                     </td>
-                    <th className="font-semibold">{title(r.ability)}</th>
+                    <th className="font-semibold">
+                      <AbilityName name={r.ability} size={20} />
+                    </th>
                     <td className="font-semibold tabular-nums">{num(r.perRound, 2)}</td>
                     <td>
                       {d === null ? (
@@ -170,7 +207,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]">
         <Card>
-          <SectionTitle sub="Arrows show aim. Blue is attack, gray is defense.">{sel ? `Where they use ${title(sel.ability)}` : "Where they use it"}</SectionTitle>
+          <SectionTitle sub="Arrows show aim. Blue is attack, gray is defense.">{sel ? <>Where they use <AbilityName name={sel.ability} size={18} /></> : "Where they use it"}</SectionTitle>
           <div className="flex flex-wrap gap-1.5">
             {mapsForAgent.map(([m, n]) => (
               <button key={m} onClick={() => setMapSel(m)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
@@ -200,7 +237,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                 <div key={u.agent + u.ability + u.slot} className="flex flex-col gap-1">
                   <div className="flex items-baseline justify-between text-[13px]">
                     <span>
-                      <span className="font-medium">{title(u.agent)}</span> <span className="text-slate-500">{title(u.ability)}</span>
+                      <AgentName name={u.agent} size={18} hideName /> <AbilityName name={u.ability} size={16} />
                     </span>
                     <span className="text-slate-500 tabular-nums">
                       {u.casts} · {pct(u.usedWon / Math.max(1, u.usedRounds))} won
@@ -234,7 +271,8 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
               {p.abilities.slice(0, 4).map((a) => (
                 <div key={a.agent + a.ability + a.slot} className="grid grid-cols-[1fr_110px] items-center gap-2 text-[13px]">
                   <span className="truncate">
-                    <span className="text-slate-400">{SLOT_KEY[a.slot]}</span> {title(a.ability)}
+                    <span className="mr-1 text-slate-400">{SLOT_KEY[a.slot]}</span>
+                    <AbilityName name={a.ability} size={16} />
                   </span>
                   <Bar value={a.casts} max={p.abilities[0].casts} color={ACCENT} width={60} label={a.casts} />
                 </div>

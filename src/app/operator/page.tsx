@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { Page } from "@/components/Page";
 import { MapCanvas } from "@/components/MapCanvas";
-import { Bar, Card, MiniBars, SectionTitle, Stat } from "@/components/ui";
+import { Bar, Card, MiniBars, SectionTitle, Stacked, Stat } from "@/components/ui";
 import { ACCENT, BUY_LABEL, num, pct, title } from "@/lib/format";
-import type { League, TeamProfile } from "@/lib/types";
+import type { League, OpSource, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 
 const RED = ACCENT;
@@ -29,7 +29,15 @@ interface Holder {
   kills: number;
   fk: number;
   deaths: number;
+  src: Record<OpSource, number>;
 }
+
+const SRC: { k: OpSource; label: string; color: string; inferred?: boolean }[] = [
+  { k: "b", label: "Bought", color: "#38BDF8" },
+  { k: "k", label: "Kept from last round", color: "#0284C7" },
+  { k: "a", label: "Picked up after a round", color: "#E2E8F0", inferred: true },
+  { k: "m", label: "Picked up mid-round", color: "#94A3B8", inferred: true },
+];
 
 const TBINS = [0, 10, 20, 30, 45, 60, 80, 100];
 const tbin = (t: number) => (t < 0 ? 0 : TBINS.filter((b) => b <= t).length);
@@ -57,9 +65,10 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
     const h = new Map<string, Holder>();
     for (const r of R) {
       const lines = new Map((r.ps ?? []).map((l) => [l[0], l]));
-      for (const pid of r.oph ?? []) {
-        if (!scope.playerOk(pid)) continue;
-        const x = h.get(pid) ?? { id: pid, name: them.names[pid] ?? pid, rounds: 0, atk: 0, def: 0, won: 0, kills: 0, fk: 0, deaths: 0 };
+      (r.oph ?? []).forEach((pid, i) => {
+        if (!scope.playerOk(pid)) return;
+        const x = h.get(pid) ?? { id: pid, name: them.names[pid] ?? pid, rounds: 0, atk: 0, def: 0, won: 0, kills: 0, fk: 0, deaths: 0, src: { b: 0, k: 0, a: 0, m: 0 } };
+        x.src[((r.ops ?? "")[i] as OpSource) || "b"]++;
         const l = lines.get(pid);
         x.rounds++;
         if (r.side === "attacker") x.atk++;
@@ -69,7 +78,7 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
         x.deaths += l?.[2] ?? 0;
         x.fk += l?.[3] && r.fkw === "operator" ? 1 : 0;
         h.set(pid, x);
-      }
+      });
     }
     return [...h.values()].filter((x) => x.rounds >= (scope.narrowed ? 1 : 3)).sort((a, b) => b.rounds - a.rounds);
   }, [R, scope, them]);
@@ -107,6 +116,8 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
     for (const sp of Object.values(them.spatial)) for (const o of sp.op) if (o[5] && scope.roundOk(o[6]) && scope.playerOk(o[4])) bins[tbin(o[2])]++;
     return bins;
   }, [them, scope]);
+  const srcTotal = holders.reduce((a, h) => ({ b: a.b + h.src.b, k: a.k + h.src.k, a: a.a + h.src.a, m: a.m + h.src.m }), { b: 0, k: 0, a: 0, m: 0 } as Record<OpSource, number>);
+  const srcAll = srcTotal.b + srcTotal.k + srcTotal.a + srcTotal.m;
   const opDef = rate(R, "defender");
   const lgDef = league?.metrics.op_rate_def;
   const tips: string[] = [];
@@ -149,6 +160,7 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
                 <tr>
                   <th>Player</th>
                   <th>Rounds</th>
+                  <th title="Bought, kept, picked up after a round, picked up mid-round">How they got it</th>
                   <th>Atk / def</th>
                   <th>OP kills</th>
                   <th>Kills / rd</th>
@@ -163,6 +175,9 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
                     <th className="font-semibold">{h.name}</th>
                     <td>
                       <Bar value={h.rounds} max={holders[0].rounds} color={RED} width={64} label={h.rounds} />
+                    </td>
+                    <td className="w-[120px]" title={SRC.map((x) => `${x.label}${x.inferred ? " (inferred)" : ""}: ${h.src[x.k]}`).join("\n")}>
+                      <Stacked parts={SRC.map((x) => ({ label: x.label, value: h.src[x.k], color: x.color }))} height={8} />
                     </td>
                     <td className="whitespace-nowrap tabular-nums">
                       {h.atk} <span className="text-slate-400">/</span> {h.def}
@@ -179,6 +194,34 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
           </div>
           {!holders.length && <span className="text-slate-500">No Operator rounds in this selection.</span>}
         </Card>
+        <div className="flex flex-col gap-5">
+        <Card>
+          <SectionTitle sub="The match feed has no pickup events. A pickup after a round is inferred when a player starts the round with an Operator they did not have before, survived the last round, and an Operator holder died in it. A mid-round pickup is an Operator kill by someone who started without one.">
+            Where their Operators come from
+          </SectionTitle>
+          <Stacked parts={SRC.map((x) => ({ label: x.label, value: srcTotal[x.k], color: x.color }))} height={10} />
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {SRC.map((x) => (
+              <div key={x.k} className="flex items-start gap-2">
+                <span className="mt-1 h-2.5 w-2.5 flex-none rounded-sm" style={{ background: x.color }} />
+                <span className="flex flex-col">
+                  <span className="text-[13px] text-slate-700">
+                    {x.label}
+                    {x.inferred && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] uppercase tracking-wide text-slate-500">inferred</span>}
+                  </span>
+                  <span className="font-display text-[20px] font-semibold tabular-nums text-slate-950">
+                    {srcTotal[x.k]} <span className="text-[13px] font-medium text-slate-400">{pct(srcTotal[x.k] / Math.max(1, srcAll))}</span>
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+          {srcTotal.a + srcTotal.m > 0 && (
+            <p className="text-[13px] leading-snug text-slate-600">
+              {srcTotal.a + srcTotal.m} Operator rounds started without a purchase. Deny the pickup: after a won round, don&apos;t leave a dropped Operator near their survivors.
+            </p>
+          )}
+        </Card>
         <Card>
           <SectionTitle>How to play it</SectionTitle>
           <ul className="flex flex-col gap-2.5">
@@ -190,6 +233,7 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
             ))}
           </ul>
         </Card>
+        </div>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]">

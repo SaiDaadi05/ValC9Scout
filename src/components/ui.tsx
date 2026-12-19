@@ -62,6 +62,24 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
   chevron: <path d="M6 9l6 6 6-6" />,
+  sword: <path d="M14.5 4H20v5.5L9 20.5 3.5 15zM5 13l6 6M3 21l3-3" />,
+  shield: <path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z" />,
+  both: <path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6zM12 3v18" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  trophy: <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7" />,
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  calendar: (
+    <>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M9 3v4M15 3v4" />
+    </>
+  ),
+  layers: <path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" />,
   reset: <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />,
 };
 
@@ -86,7 +104,7 @@ export function Card({ children, className = "", style, id }: { children: ReactN
 export function SectionTitle({ children, sub, right }: { children: ReactNode; sub?: ReactNode; color?: string; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-      <h2 className="text-[15px] font-semibold text-slate-900">{children}</h2>
+      <h2 className="font-display text-[17px] font-semibold uppercase tracking-wide text-slate-900">{children}</h2>
       {sub && typeof sub === "string" && (
         <span title={sub} aria-label={sub} className="cursor-help text-slate-400 hover:text-slate-600">
           <Icon name="info" size={14} />
