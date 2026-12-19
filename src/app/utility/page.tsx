@@ -230,8 +230,8 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
             right={
               <div className="flex flex-wrap gap-1.5">
                 {mapsForAgent.map(([m, n]) => (
-                  <button key={m} onClick={() => setMapSel(m)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
-                    {title(m)} {n}
+                  <button key={m} onClick={() => setMapSel(m)} title={`${n} uses on ${title(m)}`} className={`rounded-md px-2.5 py-1 text-xs font-medium ${m === map ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500"}`}>
+                    {title(m)}
                   </button>
                 ))}
               </div>
