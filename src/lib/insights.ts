@@ -86,14 +86,14 @@ export interface Insight {
 }
 
 const KIND_STYLE: Record<string, [string, string]> = {
-  Map: ["#4338CA", "#EEF2FF"],
-  Player: ["#BE123C", "#FFF1F2"],
-  Economy: ["#B45309", "#FFFBEB"],
-  Operator: ["#0F766E", "#F0FDFA"],
-  Utility: ["#7C3AED", "#F5F3FF"],
-  Tempo: ["#0369A1", "#F0F9FF"],
-  Duels: ["#C2410C", "#FFF7ED"],
-  Rounds: ["#334155", "#F8FAFC"],
+  Map: ["#818CF8", "#A78BFA26"],
+  Player: ["#FB7185", "#FB718526"],
+  Economy: ["#FBBF24", "#FBBF2426"],
+  Operator: ["#2DD4BF", "#2DD4BF26"],
+  Utility: ["#A78BFA", "#A78BFA26"],
+  Tempo: ["#38BDF8", "#38BDF81F"],
+  Duels: ["#FB923C", "#FB923C26"],
+  Rounds: ["#94A3B8", "#1A2438"],
 };
 
 const GROUP_HREF: Record<string, string> = {

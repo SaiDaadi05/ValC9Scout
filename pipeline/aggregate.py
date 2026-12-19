@@ -106,6 +106,8 @@ def new_team():
         "op": {"holders": defaultdict(lambda: defaultdict(float)), "byBuy": defaultdict(lambda: [0, 0]), "kills_t": [0] * len(TIME_LABELS),
                "deaths_to_op": 0, "enemy_op_rounds": 0, "pickups": 0, "lost": 0, "kills_zone": Counter(), "byMapSide": defaultdict(lambda: [0, 0])},
         "orbs": 0, "names": Counter(),
+        # every non-passive cast, so the app can recount abilities under any round filter
+        "castlog": [], "castkeys": {}, "zones": {},
     }
 
 
@@ -254,6 +256,11 @@ def main():
                         "after": prev_win.get(t),
                     }
                     tm["rounds"].append(rec)
+                    ri = len(tm["rounds"]) - 1
+                    rec["oph"] = sorted(p for p in op_hold if players.get(p, {}).get("team") == t)
+                    # per-player line for this round: [pid, k, died, fk, fd, kast, traded, dmg, hs, hits, util, ult, clutch, opk]
+                    rps = {}
+                    rec["ps"] = rps
                     round_rec_by_team[t] = rec
                     # --- abilities
                     pre_contact_t = first["t"] if first else 1e18
@@ -281,12 +288,16 @@ def main():
                                 situ = "Retake" if plant and c[0] >= plant["t"] else "Site hold"
                             a["situ"][situ] += 1
                         lg_abil[(circ, ag, c[2], c[3])] += 1
+                        ck = tm["castkeys"].setdefault((ag, c[2], c[3]), len(tm["castkeys"]))
+                        zi = tm["zones"].setdefault(gg.zone(cuv), len(tm["zones"])) if cuv else -1
+                        flags = (1 if c[0] < pre_contact_t else 0) | (2 if plant and c[0] >= plant["t"] else 0)
+                        tm["castlog"].append([ri, c[1], ck, round(rt, 1), flags, zi])
                         tm["player_abil"][c[1]][(ag, c[2], c[3])][0] += 1
                         if cuv:
                             dv = [round(c[5][0], 2), round(c[5][1], 2)] if c[5] else None
-                            tm["spatial"][m]["casts"].append([cuv[0], cuv[1], round(rt, 1), 0 if side == "attacker" else 1, c[2], agents.get(c[1]), c[1], c[3], dv and gg_dir(gg, c[5])])
+                            tm["spatial"][m]["casts"].append([cuv[0], cuv[1], round(rt, 1), 0 if side == "attacker" else 1, c[2], agents.get(c[1]), c[1], c[3], dv and gg_dir(gg, c[5]), ri])
                             if side == "defender" and 0 <= rt <= 20:
-                                tm["spatial"][m]["setup"].append([cuv[0], cuv[1], round(rt, 1), c[1]])
+                                tm["spatial"][m]["setup"].append([cuv[0], cuv[1], round(rt, 1), c[1], ri])
                     used = {(agents.get(c[1]), c[2], c[3]) for c in t_casts if c[3] != "PASSIVE"}
                     for key in used:
                         tm["abil"][key]["winWhenUsed"][0] += 1
@@ -295,15 +306,15 @@ def main():
                     for k in tk:
                         kuv = gg.uv(k["kp"])
                         if kuv:
-                            tm["spatial"][m]["kills"].append([kuv[0], kuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["w"], k["k"], int(k["fk"]), won])
+                            tm["spatial"][m]["kills"].append([kuv[0], kuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["w"], k["k"], int(k["fk"]), won, ri])
                     for k in td:
                         vuv = gg.uv(k["vp"])
                         if vuv:
-                            tm["spatial"][m]["deaths"].append([vuv[0], vuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["w"], k["v"], int(k["fk"]), won])
+                            tm["spatial"][m]["deaths"].append([vuv[0], vuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["w"], k["v"], int(k["fk"]), won, ri])
                             if side == "defender" and k["t"] - ft <= 25:
-                                tm["spatial"][m]["setup"].append([vuv[0], vuv[1], round(k["t"] - ft, 1), k["v"]])
+                                tm["spatial"][m]["setup"].append([vuv[0], vuv[1], round(k["t"] - ft, 1), k["v"], ri])
                     if plant and plant_uv and side == "attacker":
-                        tm["spatial"][m]["plants"].append([plant_uv[0], plant_uv[1], round(plant_t, 1), plant_site, won])
+                        tm["spatial"][m]["plants"].append([plant_uv[0], plant_uv[1], round(plant_t, 1), plant_site, won, ri])
                     # --- per-player
                     for pid in [p for p in pl if players.get(p, {}).get("team") == t]:
                         ps = tm["players"][pid]
@@ -336,6 +347,12 @@ def main():
                         ps["ult_c"] += len([c for c in t_casts if c[1] == pid and c[3] == ULT_SLOT])
                         ps["util"] += len([c for c in t_casts if c[1] == pid and c[3] != "PASSIVE"])
                         tm["player_abil"][pid]["__rounds__"][0] += 1
+                        rps[pid] = [pid, nk, int(died), int(bool(first and first["k"] == pid)), int(bool(first and first["v"] == pid)),
+                                    int(bool(nk or not died or pid in traded)), int(died and pid in traded), 0, 0, 0,
+                                    len([c for c in t_casts if c[1] == pid and c[3] != "PASSIVE"]),
+                                    len([c for c in t_casts if c[1] == pid and c[3] == ULT_SLOT]),
+                                    int(t in clutch and clutch[t][0] == pid),
+                                    len([k for k in tk if k["k"] == pid and k["w"] == "operator"])]
                         if pid in op_hold:
                             oh = tm["op"]["holders"][pid]
                             oh["rounds"] += 1
@@ -355,9 +372,15 @@ def main():
                             continue
                         ps = tm["players"][a_id]
                         ps["dmg"] += amt
+                        line = rps.get(a_id)
+                        if line:
+                            line[7] += amt
                         if src in WEAPONS:
                             ps["hits"] += 1
                             ps["hs"] += int(part == "head")
+                            if line:
+                                line[9] += 1
+                                line[8] += int(part == "head")
                         elif src and src not in ("spike", "unknown"):
                             ps["admg"] += amt
                             ag = agents.get(a_id)
@@ -373,6 +396,7 @@ def main():
                             if k2:
                                 tm["abil"][k2]["kills"] += 1
                             tm["players"][k["k"]]["akills"] += 1
+                    rec["ps"] = [v[:7] + [round(v[7])] + v[8:] for v in rps.values()]
                     # --- operator, team level
                     opn = rec["op"]
                     tm["op"]["byBuy"][buys[t]][0] += 1
@@ -384,13 +408,13 @@ def main():
                             tm["op"]["kills_t"][tbin(k["t"] - ft)] += 1
                             kuv = gg.uv(k["kp"])
                             if kuv:
-                                tm["spatial"][m]["op"].append([kuv[0], kuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["k"], 1])
+                                tm["spatial"][m]["op"].append([kuv[0], kuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["k"], 1, ri])
                                 tm["op"]["kills_zone"][(side, gg.zone(kuv))] += 1
                     for k in td:
                         if k["v"] in op_hold:
                             vuv = gg.uv(k["vp"])
                             if vuv:
-                                tm["spatial"][m]["op"].append([vuv[0], vuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["v"], 0])
+                                tm["spatial"][m]["op"].append([vuv[0], vuv[1], round(k["t"] - ft, 1), 0 if side == "attacker" else 1, k["v"], 0, ri])
                         if k["w"] == "operator":
                             tm["op"]["deaths_to_op"] += 1
                     if rec["oop"]:
@@ -729,6 +753,9 @@ def build_profile(tid, tm, meta, metrics, pnames):
         "spatial": spatial, "comps": comps, "agentPool": agent_pool, "orbs": tm["orbs"],
         "names": {pid: pnames[pid].most_common(1)[0][0] for pid in tm["players"]},
         "core": sorted(keep_ids),
+        "castKeys": [list(k) for k, _ in sorted(tm["castkeys"].items(), key=lambda kv: kv[1])],
+        "zones": [z for z, _ in sorted(tm["zones"].items(), key=lambda kv: kv[1])],
+        "castLog": tm["castlog"],
     }
 
 

@@ -25,6 +25,36 @@ const ICONS: Record<string, ReactNode> = {
   ),
   send: <path d="M4 12l16-8-6 16-3-7z" />,
   pen: <path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3" />,
+  grid: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+    </>
+  ),
+  map: <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20" />,
+  coin: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M14.8 9.2c-.6-1-1.6-1.5-2.8-1.5-1.7 0-2.8.9-2.8 2.1s1.1 1.8 2.8 2.2 2.8 1 2.8 2.2-1.1 2.1-2.8 2.1c-1.2 0-2.2-.5-2.8-1.5M12 6v12" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20c1.2-4 4-6 7.5-6s6.3 2 7.5 6" />
+    </>
+  ),
+  panel: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M15 4v16" />
+    </>
+  ),
+  x: <path d="M6 6l12 12M18 6L6 18" />,
+  filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
+  reset: <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />,
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof ICONS | string; size?: number }) {
@@ -39,7 +69,7 @@ export function Card({ children, className = "", accent, style, id }: { children
   return (
     <section
       id={id}
-      className={`flex min-w-0 flex-col gap-3.5 rounded-2xl border border-slate-200 bg-white p-5 ${className}`}
+      className={`flex min-w-0 flex-col gap-3.5 rounded-2xl border border-slate-200 bg-panel p-5 ${className}`}
       style={{ ...(accent ? { borderTop: `5px solid ${accent}` } : {}), ...style }}
     >
       {children}
@@ -47,7 +77,7 @@ export function Card({ children, className = "", accent, style, id }: { children
   );
 }
 
-export function SectionTitle({ children, sub, color = "#6366F1", right }: { children: ReactNode; sub?: ReactNode; color?: string; right?: ReactNode }) {
+export function SectionTitle({ children, sub, color = "#818CF8", right }: { children: ReactNode; sub?: ReactNode; color?: string; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <span className="h-[18px] w-[5px] rounded-sm" style={{ background: color }} />
@@ -58,11 +88,11 @@ export function SectionTitle({ children, sub, color = "#6366F1", right }: { chil
   );
 }
 
-export function Chip({ children, color = "#4338CA", tint = "#EEF2FF", solid = false }: { children: ReactNode; color?: string; tint?: string; solid?: boolean }) {
+export function Chip({ children, color = "#818CF8", tint = "#A78BFA26", solid = false }: { children: ReactNode; color?: string; tint?: string; solid?: boolean }) {
   return (
     <span
       className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold"
-      style={solid ? { background: color, color: "#fff" } : { background: tint, color }}
+      style={solid ? { background: color, color: "#0B1120" } : { background: tint, color }}
     >
       {children}
     </span>
@@ -81,9 +111,9 @@ export function Bar({ value, max = 1, color, width = 72, height = 8, label }: { 
   );
 }
 
-export function Stat({ label, value, sub, color = "#0F172A" }: { label: string; value: ReactNode; sub?: ReactNode; color?: string }) {
+export function Stat({ label, value, sub, color = "#F1F5F9" }: { label: string; value: ReactNode; sub?: ReactNode; color?: string }) {
   return (
-    <div className="flex min-w-[120px] flex-1 flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3">
+    <div className="flex min-w-[120px] flex-1 flex-col gap-1 rounded-xl border border-slate-200 bg-panel px-4 py-3">
       <span className="text-xs font-medium text-slate-500">{label}</span>
       <span className="font-display text-2xl font-bold tabular-nums" style={{ color }}>
         {value}
@@ -93,7 +123,7 @@ export function Stat({ label, value, sub, color = "#0F172A" }: { label: string; 
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, color = "#4338CA" }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; color?: string }) {
+export function Segmented<T extends string>({ value, options, onChange, color = "#818CF8" }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; color?: string }) {
   return (
     <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="radiogroup">
       {options.map((o) => {
@@ -104,7 +134,7 @@ export function Segmented<T extends string>({ value, options, onChange, color = 
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${on ? "text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+            className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${on ? "text-[#0B1120] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
             style={on ? { background: color } : undefined}
           >
             {o.label}
@@ -121,16 +151,16 @@ export function Toggle({ on, onClick, color, children }: { on: boolean; onClick:
       onClick={onClick}
       aria-pressed={on}
       className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[13px] font-semibold transition-colors"
-      style={on ? { borderColor: color, background: `${color}14`, color: "#0F172A" } : { borderColor: "#E2E8F0", color: "#64748B" }}
+      style={on ? { borderColor: color, background: `${color}14`, color: "#F1F5F9" } : { borderColor: "#334155", color: "#94A3B8" }}
     >
-      <span className="h-3 w-3 rounded-full" style={{ background: on ? color : "#CBD5E1" }} />
+      <span className="h-3 w-3 rounded-full" style={{ background: on ? color : "#475569" }} />
       {children}
     </button>
   );
 }
 
 /** Small vertical histogram. */
-export function MiniBars({ values, labels, color = "#6366F1", height = 64, highlight }: { values: number[]; labels?: string[]; color?: string; height?: number; highlight?: number }) {
+export function MiniBars({ values, labels, color = "#818CF8", height = 64, highlight }: { values: number[]; labels?: string[]; color?: string; height?: number; highlight?: number }) {
   const max = Math.max(1, ...values);
   return (
     <div className="flex flex-col gap-1">

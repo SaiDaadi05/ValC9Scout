@@ -1,48 +1,45 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { StepPage } from "@/components/StepPage";
+import { Page } from "@/components/Page";
 import { MapCanvas, type Layer, type Pt } from "@/components/MapCanvas";
 import { RoundExplorer } from "@/components/RoundExplorer";
 import { QUESTIONS, QuestionAnswer, QuestionList, RoundTimeline, type Question } from "@/components/MapQuestions";
 import { Bar, Card, Chip, MiniBars, SectionTitle, Segmented, Toggle } from "@/components/ui";
-import { agentColor, pct, SIDE_COLOR, title } from "@/lib/format";
+import { agentColor, pct, title } from "@/lib/format";
 import type { TeamProfile } from "@/lib/types";
+import type { Scope } from "@/lib/filters";
+import { useMatch } from "@/components/MatchContext";
 
 type SideF = "attacker" | "defender" | "both";
 type LayerKey = "kills" | "deaths" | "fk" | "plants" | "util" | "setup" | "op";
 
 const LAYERS: { key: LayerKey; label: string; color: string; palette: [string, string, string] }[] = [
-  { key: "kills", label: "Their kills", color: "#16A34A", palette: ["#86EFAC", "#22C55E", "#14532D"] },
-  { key: "deaths", label: "Their deaths", color: "#DC2626", palette: ["#FDA4AF", "#EF4444", "#7F1D1D"] },
+  { key: "kills", label: "Their kills", color: "#4ADE80", palette: ["#86EFAC", "#22C55E", "#14532D"] },
+  { key: "deaths", label: "Their deaths", color: "#F87171", palette: ["#FDA4AF", "#EF4444", "#7F1D1D"] },
   { key: "fk", label: "Opening duels", color: "#F59E0B", palette: ["#FDE68A", "#F59E0B", "#92400E"] },
-  { key: "plants", label: "Plants", color: "#7C3AED", palette: ["#DDD6FE", "#8B5CF6", "#4C1D95"] },
-  { key: "util", label: "Utility casts", color: "#0EA5E9", palette: ["#BAE6FD", "#0EA5E9", "#0C4A6E"] },
-  { key: "setup", label: "Defender setup (first 20s)", color: "#2563EB", palette: ["#BFDBFE", "#3B82F6", "#1E3A8A"] },
-  { key: "op", label: "Operator kills", color: "#E11D48", palette: ["#FECDD3", "#F43F5E", "#881337"] },
+  { key: "plants", label: "Plants", color: "#A78BFA", palette: ["#DDD6FE", "#A78BFA", "#4C1D95"] },
+  { key: "util", label: "Utility casts", color: "#0EA5E9", palette: ["#38BDF866", "#0EA5E9", "#0C4A6E"] },
+  { key: "setup", label: "Defender setup (first 20s)", color: "#60A5FA", palette: ["#BFDBFE", "#3B82F6", "#1E3A8A"] },
+  { key: "op", label: "Operator kills", color: "#FB7185", palette: ["#FB718566", "#F43F5E", "#881337"] },
 ];
 
 export default function WarRoomPage() {
   return (
-    <StepPage n={2} title={({ them }) => `${them.team.name} map war room`}>
-      {({ them, us }) => <WarRoom them={them} us={us} />}
-    </StepPage>
+    <Page href="/war-room" title={({ them }) => `${them.team.name} map war room`}>
+      {({ them, us, scope }) => <WarRoom them={them} us={us} scope={scope} />}
+    </Page>
   );
 }
 
-function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
-  const maps = useMemo(() => {
-    const c = new Map<string, number>();
-    for (const g of them.games) c.set(g.map, (c.get(g.map) ?? 0) + 1);
-    return [...c.entries()].sort((a, b) => b[1] - a[1]);
-  }, [them]);
-  const [map, setMap] = useState<string>(maps[0]?.[0] ?? "ascent");
-  const [side, setSide] = useState<SideF>("attacker");
+function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scope: Scope }) {
+  const { filters, setFilters } = useMatch();
+  const side: SideF = filters.side;
+  const setSide = (v: SideF) => setFilters({ side: v });
   const [mode, setMode] = useState<"heat" | "dots">("heat");
   const [on, setOn] = useState<Record<LayerKey, boolean>>({ kills: false, deaths: false, fk: true, plants: true, util: false, setup: false, op: false });
   const [tMax, setTMax] = useState(100);
   const [tMin, setTMin] = useState(-30);
-  const [player, setPlayer] = useState<string>("all");
   const [qid, setQid] = useState<string | null>(null);
   const q = QUESTIONS.find((x) => x.id === qid) ?? null;
   const pick = (x: Question) => {
@@ -53,11 +50,13 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
     setMode("dots");
     setOn({ kills: true, deaths: true, fk: false, plants: x.id === "a3", util: true, setup: false, op: false });
   };
-  const activeMap = maps.some(([m]) => m === map) ? map : maps[0]?.[0];
+  const activeMap = scope.map ?? "";
   const sp = them.spatial[activeMap];
-  const sideOk = (s: 0 | 1) => side === "both" || (side === "attacker" ? s === 0 : s === 1);
+  const { roundOk, playerOk } = scope;
+  // side is already part of the round filter; points without a round link still check it here
+  const sideOk = (s: 0 | 1, ri?: number) => roundOk(ri) && (side === "both" || (side === "attacker" ? s === 0 : s === 1));
   const tOk = (t: number) => t >= tMin && t <= tMax;
-  const pOk = (p: string) => player === "all" || p === player;
+  const pOk = playerOk;
 
   const layers: Layer[] = useMemo(() => {
     if (!sp) return [];
@@ -66,23 +65,23 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
       const L = LAYERS.find((l) => l.key === key)!;
       out.push({ id: key, kind: mode, points: pts, color: L.color, palette: L.palette, opacity: mode === "heat" ? 0.8 : 0.9 });
     };
-    if (on.kills) add("kills", sp.kills.filter((k) => sideOk(k[3]) && tOk(k[2]) && pOk(k[5])).map((k) => ({ u: k[0], v: k[1], r: 6, title: `${them.names[k[5]] ?? ""} ${k[4] ?? ""} ${k[2]}s` })));
-    if (on.deaths) add("deaths", sp.deaths.filter((k) => sideOk(k[3]) && tOk(k[2]) && pOk(k[5])).map((k) => ({ u: k[0], v: k[1], r: 6, title: `${them.names[k[5]] ?? ""} died ${k[2]}s` })));
+    if (on.kills) add("kills", sp.kills.filter((k) => sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])).map((k) => ({ u: k[0], v: k[1], r: 6, title: `${them.names[k[5]] ?? ""} ${k[4] ?? ""} ${k[2]}s` })));
+    if (on.deaths) add("deaths", sp.deaths.filter((k) => sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])).map((k) => ({ u: k[0], v: k[1], r: 6, title: `${them.names[k[5]] ?? ""} died ${k[2]}s` })));
     if (on.fk) {
       const pts: Pt[] = [];
-      for (const k of sp.kills) if (k[6] && sideOk(k[3]) && tOk(k[2]) && pOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: "#16A34A", title: `Opening kill by ${them.names[k[5]] ?? ""} (${k[4]}) at ${k[2]}s` });
-      for (const k of sp.deaths) if (k[6] && sideOk(k[3]) && tOk(k[2]) && pOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: "#DC2626", ring: true, title: `Opening death: ${them.names[k[5]] ?? ""} at ${k[2]}s` });
+      for (const k of sp.kills) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: "#4ADE80", title: `Opening kill by ${them.names[k[5]] ?? ""} (${k[4]}) at ${k[2]}s` });
+      for (const k of sp.deaths) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && pOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: "#F87171", ring: true, title: `Opening death: ${them.names[k[5]] ?? ""} at ${k[2]}s` });
       add("fk", pts);
     }
-    if (on.plants && side !== "defender") add("plants", sp.plants.filter((p) => tOk(p[2])).map((p) => ({ u: p[0], v: p[1], r: 7, color: p[4] ? "#7C3AED" : "#C4B5FD", title: `${p[3]} plant at ${p[2]}s, round ${p[4] ? "won" : "lost"}` })));
-    if (on.util) add("util", sp.casts.filter((c) => sideOk(c[3]) && tOk(c[2]) && pOk(c[6])).map((c) => ({ u: c[0], v: c[1], r: 5, color: agentColor(c[5]), title: `${title(c[5])} ${title(c[4])} ${c[2]}s` })));
-    if (on.setup && side !== "attacker") add("setup", sp.setup.filter((s) => pOk(s[3])).map((s) => ({ u: s[0], v: s[1], r: 6, title: `${them.names[s[3]] ?? ""} at ${s[2]}s` })));
-    if (on.op) add("op", sp.op.filter((o) => sideOk(o[3]) && tOk(o[2]) && pOk(o[4])).map((o) => ({ u: o[0], v: o[1], r: 8, color: o[5] ? "#E11D48" : "#1F2937", ring: !o[5], title: `${them.names[o[4]] ?? ""} ${o[5] ? "Operator kill" : "died holding the Operator"} at ${o[2]}s` })));
+    if (on.plants && side !== "defender") add("plants", sp.plants.filter((p) => roundOk(p[5]) && tOk(p[2])).map((p) => ({ u: p[0], v: p[1], r: 7, color: p[4] ? "#A78BFA" : "#C4B5FD", title: `${p[3]} plant at ${p[2]}s, round ${p[4] ? "won" : "lost"}` })));
+    if (on.util) add("util", sp.casts.filter((c) => sideOk(c[3], c[9]) && tOk(c[2]) && pOk(c[6])).map((c) => ({ u: c[0], v: c[1], r: 5, color: agentColor(c[5]), title: `${title(c[5])} ${title(c[4])} ${c[2]}s` })));
+    if (on.setup && side !== "attacker") add("setup", sp.setup.filter((s) => roundOk(s[4]) && pOk(s[3])).map((s) => ({ u: s[0], v: s[1], r: 6, title: `${them.names[s[3]] ?? ""} at ${s[2]}s` })));
+    if (on.op) add("op", sp.op.filter((o) => sideOk(o[3], o[6]) && tOk(o[2]) && pOk(o[4])).map((o) => ({ u: o[0], v: o[1], r: 8, color: o[5] ? "#FB7185" : "#1F2937", ring: !o[5], title: `${them.names[o[4]] ?? ""} ${o[5] ? "Operator kill" : "died holding the Operator"} at ${o[2]}s` })));
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sp, on, side, mode, tMin, tMax, player, them]);
+  }, [sp, on, side, mode, tMin, tMax, scope, them]);
 
-  const rounds = them.rounds.filter((r) => r.m === activeMap);
+  const rounds = scope.rounds;
   const atk = rounds.filter((r) => r.side === "attacker");
   const def = rounds.filter((r) => r.side === "defender");
   const sites = useMemo(() => {
@@ -126,43 +125,21 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
   }, [atk]);
   const pool = them.pool[activeMap];
   const comps = them.comps[activeMap] ?? [];
-  const roster = them.core;
   const median = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : null);
 
   if (!activeMap) return <Card>No maps recorded for {them.team.name}.</Card>;
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {maps.map(([m, n]) => (
-          <button
-            key={m}
-            onClick={() => setMap(m)}
-            className={`rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${m === activeMap ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white hover:border-teal-400"}`}
-          >
-            {title(m)} <span className={m === activeMap ? "text-teal-100" : "text-slate-400"}>{n}</span>
-          </button>
-        ))}
-      </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,1fr)]">
         <Card className="self-start xl:sticky xl:top-4">
           <SectionTitle
             color="#14B8A6"
-            sub={`${rounds.length} rounds on ${title(activeMap)}`}
+            sub={`${rounds.length} rounds on ${title(activeMap)}${side === "both" ? "" : side === "attacker" ? ", attack" : ", defense"}`}
             right={
               <>
-                <Segmented
-                  value={side}
-                  onChange={(v) => { setSide(v); setQid(null); }}
-                  color={side === "defender" ? SIDE_COLOR.defender : side === "attacker" ? SIDE_COLOR.attacker : "#334155"}
-                  options={[
-                    { value: "attacker", label: "Attack" },
-                    { value: "defender", label: "Defense" },
-                    { value: "both", label: "Both" },
-                  ]}
-                />
-                <Segmented value={mode} onChange={setMode} color="#0F766E" options={[{ value: "heat", label: "Heatmap" }, { value: "dots", label: "Dots" }]} />
+                <Segmented value={mode} onChange={setMode} color="#2DD4BF" options={[{ value: "heat", label: "Heatmap" }, { value: "dots", label: "Dots" }]} />
               </>
             }
           >
@@ -177,18 +154,7 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
           </div>
           <div className="flex flex-col gap-4">
             <MapCanvas map={activeMap} layers={layers} />
-            <div className="grid gap-4 text-[13px] sm:grid-cols-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-semibold">Player</span>
-                <select value={player} onChange={(e) => setPlayer(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5">
-                  <option value="all">Whole team</option>
-                  {roster.map((p) => (
-                    <option key={p} value={p}>
-                      {them.names[p]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="grid gap-4 text-[13px] sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className="font-semibold">Round time</span>
                 <span className="text-slate-500">
@@ -259,7 +225,7 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
               {sites.map(([s, x]) => (
                 <div key={s} className="grid grid-cols-[52px_1fr_auto] items-center gap-2 text-[13px]">
                   <span className="font-bold">{s} site</span>
-                  <Bar value={x.n} max={Math.max(...sites.map(([, y]) => y.n))} color="#7C3AED" width="100%" />
+                  <Bar value={x.n} max={Math.max(...sites.map(([, y]) => y.n))} color="#A78BFA" width="100%" />
                   <span className="whitespace-nowrap text-slate-600 tabular-nums">
                     {x.n} · won {pct(x.won / x.n)} · {median(x.t) ?? "–"}s
                   </span>
@@ -272,7 +238,7 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-[13px] font-semibold">When they plant</span>
-              <MiniBars values={plantHist} labels={["0-15", "15-30", "30-45", "45-60", "60-75", "75-90", "90+"]} color="#7C3AED" height={54} />
+              <MiniBars values={plantHist} labels={["0-15", "15-30", "30-45", "45-60", "60-75", "75-90", "90+"]} color="#A78BFA" height={54} />
             </div>
           </Card>
           <Card>
@@ -316,7 +282,7 @@ function WarRoom({ them, us }: { them: TeamProfile; us: TeamProfile }) {
         </div>
       </div>
 
-      <RoundExplorer them={them} us={us} map={activeMap} />
+      <RoundExplorer key={activeMap} them={them} us={us} map={activeMap} scope={scope} />
     </>
   );
 }

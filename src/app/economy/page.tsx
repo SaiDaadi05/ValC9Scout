@@ -1,18 +1,19 @@
 "use client";
 
 import { useMemo } from "react";
-import { StepPage } from "@/components/StepPage";
+import { Page } from "@/components/Page";
 import { Card, SectionTitle, Stacked, Stat } from "@/components/ui";
 import { BUY_COLOR, BUY_LABEL, pct, title } from "@/lib/format";
 import type { Buy, League, RoundRow, TeamProfile } from "@/lib/types";
+import type { Scope } from "@/lib/filters";
 
 const BUYS: Buy[] = ["pistol", "eco", "half", "full"];
 
 export default function EconomyPage() {
   return (
-    <StepPage n={5} title={({ them }) => `${them.team.name} economy`}>
-      {({ them, us, league }) => <Economy them={them} us={us} league={league} />}
-    </StepPage>
+    <Page href="/economy" title={({ them }) => `${them.team.name} economy`}>
+      {({ them, us, league, scope, usScope }) => <Economy them={them} us={us} league={league} scope={scope} usScope={usScope} />}
+    </Page>
   );
 }
 
@@ -21,13 +22,29 @@ function wr(rs: RoundRow[]) {
 }
 
 function heat(v: number | null) {
-  if (v === null) return "#F8FAFC";
+  if (v === null) return "#1A2438";
   const a = Math.abs(v - 0.5) * 2;
-  return v >= 0.5 ? `rgba(16,185,129,${0.12 + a * 0.6})` : `rgba(244,63,94,${0.12 + a * 0.6})`;
+  return v >= 0.5 ? `rgba(16,185,129,${0.1 + a * 0.45})` : `rgba(244,63,94,${0.1 + a * 0.45})`;
 }
 
-function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; league: League | undefined }) {
-  const R = them.rounds;
+/** Economy rates computed from whichever rounds are in scope. */
+function econ(R: RoundRow[]) {
+  const after = (won: boolean) => R.filter((r) => (r.rn === 2 || r.rn === 14) && r.after === won);
+  const lossNext = after(false);
+  return {
+    pistol: wr(R.filter((r) => r.buy === "pistol")),
+    conv: wr(after(true)),
+    brk: wr(lossNext),
+    force: lossNext.length ? lossNext.filter((r) => r.buy === "half" || r.buy === "full").length / lossNext.length : null,
+    eco: wr(R.filter((r) => r.buy === "eco")),
+    anti: wr(R.filter((r) => r.buy === "full" && r.obuy === "eco")),
+  };
+}
+
+function Economy({ us, league, scope, usScope }: { them: TeamProfile; us: TeamProfile; league: League | undefined; scope: Scope; usScope: Scope }) {
+  const R = scope.rounds;
+  const e = useMemo(() => econ(R), [R]);
+  const ue = useMemo(() => econ(usScope.rounds), [usScope]);
   const lg = (k: string) => league?.metrics[k]?.mean;
   const matrix = useMemo(
     () => BUYS.filter((b) => b !== "pistol").map((b) => ({ b, cells: BUYS.filter((o) => o !== "pistol").map((o) => R.filter((r) => r.buy === b && r.obuy === o)) })),
@@ -42,7 +59,7 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
     out.push({ label: "Third round of the half", rounds: r3 });
     return out;
   }, [R]);
-  const recent = them.games.slice(0, 10);
+  const recent = scope.games.slice(0, 10);
   const orderedGames = useMemo(
     () => recent.map((game) => ({ game, rounds: R.filter((r) => r.gid === game.gid) })).filter((x) => x.rounds.length),
     [recent, R],
@@ -51,12 +68,12 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        <Stat label="Pistol round win %" value={pct(them.metrics.pistol_wr)} sub={`league ${pct(lg("pistol_wr"))} · ${us.team.name} ${pct(us.metrics.pistol_wr)}`} color="#A855F7" />
-        <Stat label="Win the round after a pistol win" value={pct(them.metrics.conv_after_pistol)} sub={`league ${pct(lg("conv_after_pistol"))}`} color="#B45309" />
-        <Stat label="Break the bonus after a pistol loss" value={pct(them.metrics.break_after_pistol_loss)} sub={`league ${pct(lg("break_after_pistol_loss"))}`} color="#B45309" />
-        <Stat label="Force-buy after a pistol loss" value={pct(them.metrics.force_after_pistol_loss)} sub={`league ${pct(lg("force_after_pistol_loss"))}`} color="#D97706" />
-        <Stat label="Eco round win %" value={pct(them.metrics.eco_wr)} sub={`league ${pct(lg("eco_wr"))}`} color="#F59E0B" />
-        <Stat label="Full buy vs eco win %" value={pct(them.metrics.anti_eco_wr)} sub={`league ${pct(lg("anti_eco_wr"))}`} color="#2563EB" />
+        <Stat label="Pistol round win %" value={pct(e.pistol)} sub={`league ${pct(lg("pistol_wr"))} · ${us.team.name} ${pct(ue.pistol)}`} color="#A855F7" />
+        <Stat label="Win the round after a pistol win" value={pct(e.conv)} sub={`league ${pct(lg("conv_after_pistol"))}`} color="#FBBF24" />
+        <Stat label="Break the bonus after a pistol loss" value={pct(e.brk)} sub={`league ${pct(lg("break_after_pistol_loss"))}`} color="#FBBF24" />
+        <Stat label="Force-buy after a pistol loss" value={pct(e.force)} sub={`league ${pct(lg("force_after_pistol_loss"))}`} color="#FBBF24" />
+        <Stat label="Eco round win %" value={pct(e.eco)} sub={`league ${pct(lg("eco_wr"))}`} color="#F59E0B" />
+        <Stat label="Full buy vs eco win %" value={pct(e.anti)} sub={`league ${pct(lg("anti_eco_wr"))}`} color="#60A5FA" />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
@@ -64,7 +81,8 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
           <SectionTitle color="#F59E0B" sub="how often they are on each buy, and how often it wins">
             Buy types
           </SectionTitle>
-          <table className="t">
+          <div className="overflow-x-auto">
+          <table className="t min-w-[520px]">
             <thead>
               <tr>
                 <th>Buy</th>
@@ -83,7 +101,7 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
                 return (
                   <tr key={b}>
                     <th>
-                      <span className="flex items-center gap-2 font-semibold">
+                      <span className="flex items-center gap-2 whitespace-nowrap font-semibold">
                         <span className="h-3 w-3 rounded-full" style={{ background: BUY_COLOR[b] }} /> {BUY_LABEL[b]}
                       </span>
                     </th>
@@ -100,6 +118,7 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
               })}
             </tbody>
           </table>
+          </div>
           <span className="text-xs text-slate-500">Team loadout at barrier drop: eco under 6,000, half buy under 18,500, full buy above. Rounds 1 and 13 are pistols.</span>
         </Card>
         <Card>
@@ -118,7 +137,7 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
             <tbody>
               {matrix.map(({ b, cells }) => (
                 <tr key={b}>
-                  <th className="font-semibold">{BUY_LABEL[b]}</th>
+                  <th className="whitespace-nowrap font-semibold">{BUY_LABEL[b]}</th>
                   {cells.map((c, i) => (
                     <td key={i} className="text-center font-semibold tabular-nums" style={{ background: heat(c.length >= 5 ? wr(c) : null) }}>
                       {c.length >= 5 ? pct(wr(c)) : "–"}
@@ -172,7 +191,7 @@ function Economy({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
                     key={r.rn}
                     title={`R${r.rn} ${r.side} · ${BUY_LABEL[r.buy]} vs ${BUY_LABEL[r.obuy]} · ${r.won ? "won" : "lost"}`}
                     className="flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold text-white"
-                    style={{ background: BUY_COLOR[r.buy], outline: r.won ? "2px solid #0F172A" : "none", outlineOffset: -2, opacity: r.won ? 1 : 0.55 }}
+                    style={{ background: BUY_COLOR[r.buy], outline: r.won ? "2px solid #F1F5F9" : "none", outlineOffset: -2, opacity: r.won ? 1 : 0.55 }}
                   >
                     {r.rn}
                   </span>

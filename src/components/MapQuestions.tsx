@@ -30,7 +30,7 @@ export function QuestionList({ active, onPick }: { active: string | null; onPick
     <div className="flex flex-col gap-3">
       {(["defender", "attacker"] as const).map((side) => (
         <div key={side} className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold tracking-wider" style={{ color: side === "attacker" ? "#C2410C" : "#1D4ED8" }}>
+          <span className="text-[11px] font-bold tracking-wider" style={{ color: side === "attacker" ? "#FB923C" : "#60A5FA" }}>
             {side === "attacker" ? "ATTACK" : "DEFENSE"}
           </span>
           {QUESTIONS.filter((q) => q.side === side).map((q) => {
@@ -40,7 +40,7 @@ export function QuestionList({ active, onPick }: { active: string | null; onPick
                 key={q.id}
                 onClick={() => onPick(q)}
                 className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-semibold transition-colors"
-                style={on ? { borderColor: "#0F766E", background: "#F0FDFA" } : { borderColor: "#E2E8F0", background: "#fff" }}
+                style={on ? { borderColor: "#2DD4BF", background: "#2DD4BF26" } : { borderColor: "#334155", background: "transparent" }}
               >
                 {q.text}
                 <span className="whitespace-nowrap text-xs font-medium text-slate-500">{q.label}</span>
@@ -91,7 +91,7 @@ export function QuestionAnswer({ q, them, map, rounds }: { q: Question; them: Te
   const kd = ans.dw ? ans.kw / ans.dw : ans.kw;
   return (
     <Card accent="#14B8A6">
-      <Chip color="#0F766E" tint="#F0FDFA">
+      <Chip color="#2DD4BF" tint="#2DD4BF26">
         Answer
       </Chip>
       <SectionTitle color="#14B8A6">{q.text}</SectionTitle>
@@ -168,16 +168,16 @@ export function RoundTimeline({ sp, side, from, to }: { sp: Spatial | undefined;
     <div className="flex flex-col gap-1">
       <span className="text-[13px] font-semibold">Round timeline · kills above the line, deaths below · shaded = selected window</span>
       <svg viewBox={`0 0 ${W * 6} ${H * 2 + 16}`} className="w-full">
-        <rect x={lo * 6} y={0} width={(hi - lo) * 6} height={H * 2} fill="#CCFBF1" opacity={0.6} />
+        <rect x={lo * 6} y={0} width={(hi - lo) * 6} height={H * 2} fill="#2DD4BF33" opacity={0.6} />
         {bins.k.map((v, i) => (
-          <rect key={`k${i}`} x={i * 6 + 0.5} y={H - (v / max) * H} width={5} height={(v / max) * H} fill="#16A34A" />
+          <rect key={`k${i}`} x={i * 6 + 0.5} y={H - (v / max) * H} width={5} height={(v / max) * H} fill="#4ADE80" />
         ))}
         {bins.d.map((v, i) => (
-          <rect key={`d${i}`} x={i * 6 + 0.5} y={H} width={5} height={(v / max) * H} fill="#DC2626" />
+          <rect key={`d${i}`} x={i * 6 + 0.5} y={H} width={5} height={(v / max) * H} fill="#F87171" />
         ))}
-        <line x1={0} x2={W * 6} y1={H} y2={H} stroke="#334155" strokeWidth={1} />
+        <line x1={0} x2={W * 6} y1={H} y2={H} stroke="#475569" strokeWidth={1} />
         {[0, 15, 40, 60, 100].map((t) => (
-          <text key={t} x={Math.min(t * 6, W * 6 - 20)} y={H * 2 + 13} fontSize={11} fill="#64748B">
+          <text key={t} x={Math.min(t * 6, W * 6 - 20)} y={H * 2 + 13} fontSize={11} fill="#94A3B8">
             {t}s
           </text>
         ))}
