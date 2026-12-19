@@ -110,7 +110,7 @@ def new_team():
     return {
         "games": [], "rounds": [], "veto": [], "players": defaultdict(lambda: defaultdict(float)),
         "player_agents": defaultdict(Counter), "player_abil": defaultdict(lambda: defaultdict(lambda: [0, 0, 0])),
-        "spatial": defaultdict(lambda: {"kills": [], "deaths": [], "casts": [], "plants": [], "setup": [], "op": [], "orbs": []}),
+        "spatial": defaultdict(lambda: {"kills": [], "deaths": [], "casts": [], "plants": [], "setup": [], "op": [], "orbs": [], "duels": []}),
         "abil": defaultdict(lambda: {"casts": 0, "atk": 0, "def": 0, "time": [0] * len(TIME_LABELS), "postPlant": 0,
                                        "preContact": 0, "dmg": 0, "kills": 0, "winWhenUsed": [0, 0], "situ": Counter(), "zones": Counter()}),
         "agent_rounds": Counter(), "agent_rounds_side": Counter(), "agent_maps": Counter(), "comps": defaultdict(Counter),
@@ -296,6 +296,8 @@ def main():
                     }
                     tm["rounds"].append(rec)
                     ri = len(tm["rounds"]) - 1
+                    if first:
+                        tm["spatial"][m]["duels"].append(duel_row(first, t, side, ri, ft, trk, gg))
                     tm["tracks"][m].append([ri, 0 if side == "attacker" else 1, {p: v for p, v in trk.items() if players.get(p, {}).get("team") == t}])
                     rec["oph"] = sorted(p for p in op_hold if players.get(p, {}).get("team") == t)
                     rec["ops"] = "".join(op_src[p] for p in rec["oph"])
@@ -566,12 +568,35 @@ def main():
             lg["players"] = {k: sorted(v) for k, v in d.items()}
             write_json(f"league/{circ}.json", lg)
     write_json("index.json", {
+        # bump with the app's DATA_VERSION when the output format changes
+        "dataVersion": 2,
         "teams": sorted(team_meta.values(), key=lambda t: (-t["maps"], t["name"])),
         "maps": sorted(p.stem for p in (GEN_DIR / "maps").glob("*.json")),
         "events": dict(events_seen), "players": players_index,
         "timeLabels": TIME_LABELS,
     })
     print("teams", len(team_meta), "players", len(players_index))
+
+
+def approach(f, t_end, span=10.0):
+    """Samples of one track in the `span` seconds up to t_end, with times relative to t_end."""
+    out = []
+    for i in range(0, len(f), 3):
+        if t_end - span - 2 <= f[i] <= t_end + 0.3:
+            out += [round(f[i] - t_end, 1), f[i + 1], f[i + 2]]
+    return out
+
+
+def duel_row(first, t, side, ri, ft, trk, gg):
+    """Opening duel seen from team t:
+    [roundIndex, t, side, won, weapon, theirPlayer, otherPlayer, theirUV, otherUV, theirApproach, otherApproach]."""
+    won = first["kt"] == t
+    kuv, vuv = gg.uv(first["kp"]), gg.uv(first["vp"])
+    ours, theirs = (first["k"], first["v"]) if won else (first["v"], first["k"])
+    ouv, tuv = (kuv, vuv) if won else (vuv, kuv)
+    tk = round(first["t"] - ft, 1)
+    return [ri, tk, 0 if side == "attacker" else 1, int(won), first["w"], ours, theirs, ouv, tuv,
+            approach(trk.get(ours, []), tk), approach(trk.get(theirs, []), tk)]
 
 
 def round_tracks(gg: MapGeo, r, sup, sup_t, ft, end, kills):

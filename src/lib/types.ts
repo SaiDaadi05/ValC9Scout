@@ -17,7 +17,12 @@ export interface Index {
   events: Record<string, number>;
   players: Record<string, { id: string; name: string; team: string }>;
   timeLabels: string[];
+  /** pipeline output version; older data lacks movement */
+  dataVersion?: number;
 }
+
+/** Output version of the pipeline this app expects (pipeline/aggregate.py index.json). */
+export const DATA_VERSION = 2;
 
 export interface GameRow {
   gid: string;
@@ -224,7 +229,14 @@ export interface Spatial {
   setup: SetupPt[];
   op: OpPt[];
   orbs: [number, number, string][];
+  duels?: DuelPt[];
 }
+
+/**
+ * Opening duel seen from the team: [roundIndex, t, side, won, weapon, theirPlayer, otherPlayer,
+ * theirUV, otherUV, theirApproach, otherApproach]. Approaches are tracks with t relative to the kill (negative).
+ */
+export type DuelPt = [number, number, 0 | 1, 0 | 1, string | null, string, string, [number, number] | null, [number, number] | null, number[], number[]];
 
 export interface MetricInfo {
   [key: string]: [string, "pct" | "sec" | "num", string];
