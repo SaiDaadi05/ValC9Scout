@@ -1,17 +1,20 @@
 "use client";
 
-import { StepPage } from "@/components/StepPage";
+import { Page } from "@/components/Page";
 import { Bar, Callout, Card, Chip, SectionTitle } from "@/components/ui";
 import { agentColor, AGENT_ROLE, num, pct, SLOT_KEY, title } from "@/lib/format";
 import type { League, Player, TeamProfile } from "@/lib/types";
+import type { Scope } from "@/lib/filters";
+import { playersInScope } from "@/lib/players";
+import { useMemo } from "react";
 
-const SKY = "#0284C7";
+const SKY = "#38BDF8";
 
 export default function PlayersPage() {
   return (
-    <StepPage n={7} title={({ them }) => `${them.team.name} players to watch`}>
-      {({ them, league }) => <Players them={them} league={league} />}
-    </StepPage>
+    <Page href="/players" title={({ them }) => `${them.team.name} players to watch`}>
+      {({ them, league, scope }) => <Players them={them} league={league} scope={scope} />}
+    </Page>
   );
 }
 
@@ -43,19 +46,21 @@ function percentile(dist: number[] | undefined, v: number) {
   return n / dist.length;
 }
 
-function Players({ them, league }: { them: TeamProfile; league: League | undefined }) {
-  const ps = them.players.slice(0, 6);
+function Players({ them, league, scope }: { them: TeamProfile; league: League | undefined; scope: Scope }) {
+  const all = useMemo(() => playersInScope(them, scope), [them, scope]);
+  const ps = all.slice(0, 6);
   const max = (k: (p: Player) => number) => Math.max(...ps.map(k), 0.0001);
   const rows: { key: string; label: string; get: (p: Player) => number; fmt: (v: number) => string; color: string }[] = [
-    { key: "kpr", label: "Kills / round", get: (p) => p.kpr, fmt: (v) => v.toFixed(2), color: "#16A34A" },
-    { key: "adr", label: "Damage / round", get: (p) => p.adr, fmt: (v) => v.toFixed(0), color: "#0EA5E9" },
-    { key: "kast", label: "KAST", get: (p) => p.kast, fmt: (v) => pct(v), color: "#6366F1" },
-    { key: "hs", label: "Headshot %", get: (p) => p.hs, fmt: (v) => pct(v), color: "#DB2777" },
-    { key: "fkpr", label: "Opening kills / round", get: (p) => p.fkpr, fmt: (v) => v.toFixed(2), color: "#F59E0B" },
-    { key: "fdpr", label: "Opening deaths / round", get: (p) => p.fdpr, fmt: (v) => v.toFixed(2), color: "#EF4444" },
-    { key: "utilPr", label: "Utility / round", get: (p) => p.utilPr, fmt: (v) => v.toFixed(1), color: "#A855F7" },
+    { key: "kpr", label: "Kills / rd", get: (p) => p.kpr, fmt: (v) => v.toFixed(2), color: "#4ADE80" },
+    { key: "adr", label: "Damage / rd", get: (p) => p.adr, fmt: (v) => v.toFixed(0), color: "#0EA5E9" },
+    { key: "kast", label: "KAST", get: (p) => p.kast, fmt: (v) => pct(v), color: "#818CF8" },
+    { key: "hs", label: "Headshot %", get: (p) => p.hs, fmt: (v) => pct(v), color: "#F472B6" },
+    { key: "fkpr", label: "First kills / rd", get: (p) => p.fkpr, fmt: (v) => v.toFixed(2), color: "#F59E0B" },
+    { key: "fdpr", label: "First deaths / rd", get: (p) => p.fdpr, fmt: (v) => v.toFixed(2), color: "#EF4444" },
+    { key: "utilPr", label: "Utility / rd", get: (p) => p.utilPr, fmt: (v) => v.toFixed(1), color: "#A855F7" },
   ];
-  const dist = league?.players;
+  // league percentiles are season-wide, so they only apply when no filter narrows the rounds
+  const dist = scope.narrowed ? undefined : league?.players;
   return (
     <>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -107,7 +112,7 @@ function Players({ them, league }: { them: TeamProfile; league: League | undefin
                   </span>
                 </div>
               </div>
-              <span className="text-[11px] text-slate-400">Bars show where they rank among {dist?.kpr?.length ?? 0} league players with 150+ rounds.</span>
+              <span className="text-[11px] text-slate-400">{dist ? `Bars show where they rank among ${dist.kpr?.length ?? 0} league players with 150+ rounds.` : "Bars compare the five players in these rounds."}</span>
               {p.op.rounds >= 3 && (
                 <div className="flex items-center justify-between rounded-xl bg-rose-50 px-3 py-2 text-[13px]">
                   <span className="font-semibold text-rose-700">Operator</span>
@@ -119,7 +124,7 @@ function Players({ them, league }: { them: TeamProfile; league: League | undefin
               <div className="flex flex-col gap-1 text-[13px]">
                 <span className="font-semibold">Go-to utility</span>
                 {p.abilities.slice(0, 3).map((a) => (
-                  <span key={a.agent + a.ability} className="flex justify-between">
+                  <span key={a.agent + a.ability + a.slot} className="flex justify-between">
                     <span>
                       <b style={{ color: agentColor(a.agent) }}>{SLOT_KEY[a.slot]}</b> {title(a.ability)} <span className="text-slate-400">{title(a.agent)}</span>
                     </span>
@@ -127,7 +132,7 @@ function Players({ them, league }: { them: TeamProfile; league: League | undefin
                   </span>
                 ))}
               </div>
-              <Callout color={c} tint="#F8FAFC">
+              <Callout color={c} tint="#1A2438">
                 {scoutNote(p, ps)}
               </Callout>
             </Card>
@@ -157,7 +162,7 @@ function Players({ them, league }: { them: TeamProfile; league: League | undefin
               </tr>
             </thead>
             <tbody>
-              {them.players.map((p) => (
+              {all.map((p) => (
                 <tr key={p.id}>
                   <th className="font-semibold">{p.name}</th>
                   <td style={{ color: agentColor(p.agents[0]?.agent) }} className="font-semibold">

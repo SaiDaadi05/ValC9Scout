@@ -117,17 +117,17 @@ export function MapCanvas({
         {showSites &&
           meta?.sites.map((s) => (
             <g key={s.name}>
-              <text x={s.u * 1000} y={s.v * 1000 + 14} textAnchor="middle" fontSize="44" fontWeight="800" fill="#92400E" opacity="0.55" fontFamily="var(--font-display)">
+              <text x={s.u * 1000} y={s.v * 1000 + 14} textAnchor="middle" fontSize="44" fontWeight="800" fill="#FCD34D" opacity="0.85" fontFamily="var(--font-display)">
                 {s.name}
               </text>
             </g>
           ))}
         {meta && showSites && (
           <>
-            <text x={meta.spawn.attacker[0] * 1000} y={meta.spawn.attacker[1] * 1000 + 50} textAnchor="middle" fontSize="20" fontWeight="700" fill="#C2410C" opacity="0.8">
+            <text x={meta.spawn.attacker[0] * 1000} y={meta.spawn.attacker[1] * 1000 + 50} textAnchor="middle" fontSize="20" fontWeight="700" fill="#FB923C" opacity="0.8">
               ATK SPAWN
             </text>
-            <text x={meta.spawn.defender[0] * 1000} y={meta.spawn.defender[1] * 1000 - 30} textAnchor="middle" fontSize="20" fontWeight="700" fill="#1D4ED8" opacity="0.8">
+            <text x={meta.spawn.defender[0] * 1000} y={meta.spawn.defender[1] * 1000 - 30} textAnchor="middle" fontSize="20" fontWeight="700" fill="#60A5FA" opacity="0.8">
               DEF SPAWN
             </text>
           </>
@@ -156,14 +156,14 @@ export function MapCanvas({
                     cx={p.u * 1000}
                     cy={p.v * 1000}
                     r={p.r ?? 7}
-                    fill={p.ring ? "#fff" : p.color ?? l.color}
-                    stroke={p.ring ? p.color ?? l.color : "#fff"}
+                    fill={p.ring ? "#0B1120" : p.color ?? l.color}
+                    stroke={p.ring ? p.color ?? l.color : "#0B1120"}
                     strokeWidth={p.ring ? 4 : 1.5}
                   >
                     {p.title && <title>{p.title}</title>}
                   </circle>
                   {p.label && (
-                    <text x={p.u * 1000} y={p.v * 1000 - (p.r ?? 7) - 6} textAnchor="middle" fontSize="20" fontWeight="700" fill="#0F172A" stroke="#fff" strokeWidth="5" paintOrder="stroke">
+                    <text x={p.u * 1000} y={p.v * 1000 - (p.r ?? 7) - 6} textAnchor="middle" fontSize="20" fontWeight="700" fill="#F1F5F9" stroke="#0B1120" strokeWidth="5" paintOrder="stroke">
                       {p.label}
                     </text>
                   )}

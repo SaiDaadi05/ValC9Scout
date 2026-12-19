@@ -22,7 +22,7 @@ function Brief({ us, them, league }: { us: TeamProfile; them: TeamProfile; leagu
   const op = them.operator.holders[0];
   const ults = [...them.abilities].filter((a) => a.slot === "ULTIMATE").sort((a, b) => b.casts - a.casts).slice(0, 3);
   return (
-    <div className="mx-auto flex max-w-[1000px] flex-col gap-4 bg-white px-8 pb-10 pt-16 text-[13px] lg:pt-8 print:max-w-none print:p-0">
+    <div className="light mx-auto flex max-w-[1000px] flex-col gap-4 bg-white px-8 pb-10 pt-16 text-[13px] lg:pt-8 print:max-w-none print:p-0">
       <div className="flex items-start justify-between gap-4 border-b-4 pb-3" style={{ borderColor: "#7C3AED" }}>
         <div>
           <div className="text-xs font-semibold tracking-wider text-slate-500">ONE-PAGE MATCH BRIEF</div>

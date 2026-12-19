@@ -1,21 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { StepPage } from "@/components/StepPage";
+import { Page } from "@/components/Page";
 import { Card, Chip, SectionTitle, Segmented } from "@/components/ui";
 import { adviceFor, deviations, type Deviation } from "@/lib/insights";
 import { fmtMetric } from "@/lib/format";
 import type { League, TeamProfile } from "@/lib/types";
 
-const THEM = "#DB2777";
-const US = "#0284C7";
+const THEM = "#F472B6";
+const US = "#38BDF8";
 const GROUPS = ["All", "Rounds", "Duels", "Tempo", "Economy", "Utility", "Operator"] as const;
 
 export default function UnusualPage() {
   return (
-    <StepPage n={6} title={({ them }) => `What's unusual about ${them.team.name}`}>
+    <Page href="/unusual" title={({ them }) => `What's unusual about ${them.team.name}`}>
       {({ them, us, league }) => <Unusual them={them} us={us} league={league} />}
-    </StepPage>
+    </Page>
   );
 }
 
@@ -76,8 +76,8 @@ function Unusual({ them, us, league }: { them: TeamProfile; us: TeamProfile; lea
     <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {top.map((d) => (
-          <Card key={d.key} accent={d.z > 0 ? THEM : "#7C3AED"}>
-            <Chip color={THEM} tint="#FDF2F8">
+          <Card key={d.key} accent={d.z > 0 ? THEM : "#A78BFA"}>
+            <Chip color={THEM} tint="#F472B626">
               {d.group}
             </Chip>
             <span className="font-display text-3xl font-bold" style={{ color: THEM }}>

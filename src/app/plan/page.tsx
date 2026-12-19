@@ -1,25 +1,44 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { StepPage } from "@/components/StepPage";
+import { Page } from "@/components/Page";
 import { Bar, Callout, Card, Chip, SectionTitle, Segmented, TextLink } from "@/components/ui";
 import { threeThings } from "@/lib/insights";
 import { activePool, predictVeto } from "@/lib/veto";
 import { pct, smoothWr, title } from "@/lib/format";
-import type { TeamProfile } from "@/lib/types";
+import type { GameRow, PoolRow, TeamProfile } from "@/lib/types";
+import type { Scope } from "@/lib/filters";
 
-const US = "#0369A1";
-const THEM = "#BE123C";
+const US = "#38BDF8";
+const THEM = "#FB7185";
 
 export default function PlanPage() {
   return (
-    <StepPage n={1} title={({ them }) => `${them.team.name}: what to plan for`}>
-      {({ us, them, league }) => <Plan us={us} them={them} league={league} />}
-    </StepPage>
+    <Page href="/plan" title={({ them }) => `${them.team.name}: what to plan for`}>
+      {({ us, them, league, scope, usScope }) => <Plan us={us} them={them} league={league} scope={scope} usScope={usScope} />}
+    </Page>
   );
 }
 
-function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league: Parameters<typeof threeThings>[1] }) {
+/** Map records from the games in scope; pick and ban counts stay season-wide. */
+function poolOf(games: GameRow[], season: Record<string, PoolRow>) {
+  const out: Record<string, PoolRow> = {};
+  for (const g of games) {
+    const p = (out[g.map] ??= { ...(season[g.map] ?? { picked: 0, banned: 0, oppPicked: 0, decider: 0 }), w: 0, l: 0, rw: 0, rl: 0, atkW: 0, atkL: 0, defW: 0, defL: 0 } as PoolRow);
+    p[g.won ? "w" : "l"]++;
+    p.rw += g.score;
+    p.rl += g.oscore;
+    p.atkW += g.atkW;
+    p.atkL += g.atkL;
+    p.defW += g.defW;
+    p.defL += g.defL;
+  }
+  return out;
+}
+
+function Plan({ us, them, league, scope, usScope }: { us: TeamProfile; them: TeamProfile; league: Parameters<typeof threeThings>[1]; scope: Scope; usScope: Scope }) {
+  const themPool = useMemo(() => poolOf(scope.games, them.pool), [scope, them]);
+  const usPool = useMemo(() => poolOf(usScope.games, us.pool), [usScope, us]);
   const things = useMemo(() => threeThings(them, league, us), [them, league, us]);
   const [first, setFirst] = useState<"us" | "them">("us");
   const defaultPool = useMemo(() => activePool(us, them), [us, them]);
@@ -29,17 +48,17 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
   const [editing, setEditing] = useState(false);
   const allMaps = useMemo(() => [...new Set([...Object.keys(us.pool), ...Object.keys(them.pool)])].sort(), [us, them]);
   const veto = useMemo(() => predictVeto(us, them, first === "us", pool), [us, them, first, pool]);
-  const h2h = useMemo(() => them.games.filter((g) => g.oppId === us.team.id), [them, us]);
+  const h2h = useMemo(() => scope.games.filter((g) => g.oppId === us.team.id), [scope, us]);
   const maps = useMemo(() => {
-    const all = new Set([...Object.keys(us.pool), ...Object.keys(them.pool)]);
+    const all = new Set([...Object.keys(usPool), ...Object.keys(themPool)]);
     return [...all]
-      .map((m) => ({ m, u: us.pool[m], t: them.pool[m] }))
+      .map((m) => ({ m, u: usPool[m], t: themPool[m] }))
       .filter((x) => (x.t?.w ?? 0) + (x.t?.l ?? 0) + (x.u?.w ?? 0) + (x.u?.l ?? 0) > 0)
       .sort((a, b) => (b.t ? b.t.w + b.t.l : 0) - (a.t ? a.t.w + a.t.l : 0));
-  }, [us, them]);
-  const recent = them.games.slice(0, 8);
-  const total = them.games.length;
-  const wins = them.games.filter((g) => g.won).length;
+  }, [usPool, themPool]);
+  const recent = scope.games.slice(0, 8);
+  const total = scope.games.length;
+  const wins = scope.games.filter((g) => g.won).length;
 
   return (
     <>
@@ -87,8 +106,8 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
         </SectionTitle>
         <ol className="flex flex-wrap gap-2.5">
           {veto.map((v) => {
-            const c = v.who === "us" ? US : v.who === "them" ? THEM : "#475569";
-            const bg = v.who === "us" ? "#E0F2FE" : v.who === "them" ? "#FFF1F2" : "#F1F5F9";
+            const c = v.who === "us" ? US : v.who === "them" ? THEM : "#94A3B8";
+            const bg = v.who === "us" ? "#38BDF826" : v.who === "them" ? "#FB718526" : "#1A2438";
             const team = v.who === "us" ? us.team.name : v.who === "them" ? them.team.name : "";
             return (
               <li
@@ -105,11 +124,11 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
                     Recommended
                   </Chip>
                 ) : v.who === "them" ? (
-                  <Chip color={c} tint="#fff">
+                  <Chip color={c} tint="#0B1120">
                     {pct(v.confidence)} likely
                   </Chip>
                 ) : (
-                  <Chip color={c} tint="#fff">
+                  <Chip color={c} tint="#0B1120">
                     Likely decider
                   </Chip>
                 )}
@@ -124,7 +143,7 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
           })}
         </ol>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setEditing((e) => !e)} className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[13px] font-semibold hover:bg-slate-50">
+          <button onClick={() => setEditing((e) => !e)} className="rounded-lg border border-slate-300 bg-panel px-3.5 py-2 text-[13px] font-semibold hover:bg-slate-50">
             {editing ? "Done editing" : "Edit map pool"}
           </button>
           <span className="text-xs text-slate-500">
@@ -140,7 +159,7 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
                 <button
                   key={m}
                   onClick={() => setPoolEdit({ key: poolKey, maps: on ? pool.filter((x) => x !== m) : [...pool, m] })}
-                  className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-500"}`}
+                  className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-panel text-slate-500"}`}
                 >
                   {title(m)}
                 </button>
@@ -158,7 +177,7 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
           <SectionTitle sub={`${h2h.filter((g) => !g.won).length}–${h2h.filter((g) => g.won).length} in maps for ${us.team.name}`}>Head to head</SectionTitle>
           <div className="flex flex-wrap gap-2.5">
             {h2h.map((g) => (
-              <div key={g.gid} className="flex min-w-[170px] flex-1 flex-col gap-1 rounded-xl border p-3" style={{ borderColor: g.won ? "#FECDD3" : "#BAE6FD", background: g.won ? "#FFF1F2" : "#F0F9FF" }}>
+              <div key={g.gid} className="flex min-w-[170px] flex-1 flex-col gap-1 rounded-xl border p-3" style={{ borderColor: g.won ? "#FB718566" : "#38BDF866", background: g.won ? "#FB718526" : "#38BDF81F" }}>
                 <span className="text-xs text-slate-500">{g.date} · {g.event.replace("VCT Americas - ", "")}</span>
                 <span className="font-display text-lg font-bold">{title(g.map)}</span>
                 <span className="font-semibold tabular-nums" style={{ color: g.won ? THEM : US }}>
@@ -175,7 +194,7 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card>
-          <SectionTitle sub="map records and veto habits, all recorded matches">Map pool matchup</SectionTitle>
+          <SectionTitle sub={`map records${scope.labels.length ? ` (${scope.labels.join(", ")})` : ", all recorded matches"}; picks and bans from every veto`}>Map pool matchup</SectionTitle>
           <div className="overflow-x-auto">
             <table className="t min-w-[680px]">
               <thead>
@@ -194,7 +213,7 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
                   const te = t ? smoothWr(t.w, t.l) : 0.4;
                   const small = (u ? u.w + u.l : 0) < 3 || (t ? t.w + t.l : 0) < 3;
                   const diff = ue - te;
-                  const edge = Math.abs(diff) < 0.06 ? ["Even", "#475569", "#F1F5F9"] : diff > 0 ? ["Our edge", US, "#E0F2FE"] : ["Their edge", THEM, "#FFF1F2"];
+                  const edge = Math.abs(diff) < 0.06 ? ["Even", "#94A3B8", "#1A2438"] : diff > 0 ? ["Our edge", US, "#38BDF826"] : ["Their edge", THEM, "#FB718526"];
                   return (
                     <tr key={m}>
                       <th className="font-semibold">{title(m)}</th>
@@ -203,8 +222,8 @@ function Plan({ us, them, league }: { us: TeamProfile; them: TeamProfile; league
                       <td className="tabular-nums">
                         {t ? (
                           <>
-                            <span style={{ color: "#EA580C" }}>{pct(t.atkW / Math.max(1, t.atkW + t.atkL))}</span> /{" "}
-                            <span style={{ color: "#2563EB" }}>{pct(t.defW / Math.max(1, t.defW + t.defL))}</span>
+                            <span style={{ color: "#FB923C" }}>{pct(t.atkW / Math.max(1, t.atkW + t.atkL))}</span> /{" "}
+                            <span style={{ color: "#60A5FA" }}>{pct(t.defW / Math.max(1, t.defW + t.defL))}</span>
                           </>
                         ) : (
                           "–"

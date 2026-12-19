@@ -1,15 +1,36 @@
 # ValC9Scout
 
-VALORANT match prep for coaches. Pick your team and the opponent, then walk through eight steps:
+VALORANT match prep for coaches. Pick your team and the opponent in the left panel, then move between five sections on the icon rail:
 
-1. **Game plan**: three things to know, a predicted Bo3 veto with recommended bans and picks, and a map pool matchup.
-2. **Map war room**: heatmaps of kills, deaths, opening duels, plants, utility, defender setups and Operator kills. Filter by side, player and round time. Includes a round explorer that replays every kill, ability (with aim direction) and plant on the map.
-3. **Utility lab**: every ability of every agent: casts per round compared with the league, attack and defense split, share used before the first kill and after the plant, timing in the round, win % when used, damage and kills, hot zones, cast positions with aim arrows, and an ultimate tracker (entry, post-plant, hold, retake).
-4. **Operator report**: who buys it, how often by map, side and buy type, kills per round, opening kills, deaths holding it, win % with and without it, when and where it kills, and how to play against it.
-5. **Economy**: buy types and win % by side, buy-vs-buy matrix, what they do after pistols, and a round-by-round economy flow.
-6. **What's unusual**: every team metric against the league range and average, with our team alongside.
-7. **Players to watch**: scout cards with agents, KPR, ADR, KAST, HS%, opening duels, clutches, Operator use and go-to utility.
-8. **Coach AI** (coming next): preview of the assistant, plus a tactic board you can draw on.
+- **Overview**
+  - **Game plan**: three things to know, a predicted Bo3 veto with recommended bans and picks, head to head, recent results and a map pool matchup.
+  - **What's unusual**: every team metric against the league range and average, with our team alongside.
+  - **One-page brief**: printable summary (Save as PDF).
+- **Maps**
+  - **War room**: heatmaps of kills, deaths, opening duels, plants, utility, defender setups and Operator kills, round-time window, map questions, and a round explorer that replays every kill, ability (with aim direction) and plant.
+  - **Utility lab**: every ability of every agent: casts per round (vs the league on all rounds), attack and defense split, share before the first kill and after the plant, timing, win % when used, hot zones, cast positions with aim arrows, an ultimate tracker and who carries the utility.
+  - **Operator report**: who holds it, how often by map, side and buy, kills per round, opening kills, deaths holding it, win % with and without it, when and where it kills, and how to play against it.
+- **Economy**: buy types and win % by side, buy-vs-buy matrix, what they do after pistols, and a round-by-round economy flow.
+- **Players**: scout cards with agents, KPR, ADR, KAST, HS%, opening duels, clutches, Operator use and go-to utility, plus the full table.
+- **Coach AI**: a tactic board to draw on. The Coach AI side panel (toggle at the bottom of the rail) sits beside every tab and sees the page and filters; the live assistant comes next.
+
+### Filters
+
+The left panel shows the filters that apply to the open tab, and they carry over as you move between tabs:
+
+| Filter | Options |
+| --- | --- |
+| Map | one map, or all maps where the tab allows it |
+| Side | attack, defense, both |
+| Round type (their buy) | pistol, eco, half buy / force, full buy (any mix) |
+| Opponent's buy | same four |
+| Situation | bonus round, round after a pistol loss, after a won or lost round |
+| Round result | won, lost |
+| Half | first, second, overtime |
+| Matches | last 5 / 10 / 20 / 40 maps, one event |
+| Player | one player (map dots, utility, Operator) |
+
+League comparisons stay on full-season numbers, so they hide while a filter narrows the rounds.
 
 ## Running it
 
@@ -34,7 +55,7 @@ Set `STL_DATA_DIR` if the data repo lives elsewhere.
 
 - `pipeline/extract.py` streams each series feed and its ability supplement into a compact extract.
 - `pipeline/geometry.py` draws every map from player positions (there are no map images in the data), rotates it so attackers spawn at the bottom and finds bomb sites by clustering plant positions. Site letters are inferred left to right; override them in `pipeline/common.py` (`SITE_ORDER`).
-- `pipeline/aggregate.py` builds per-team profiles, league baselines and round replays in `data/generated/`.
+- `pipeline/aggregate.py` builds per-team profiles, league baselines and round replays in `data/generated/`. Every map point, cast and per-player round line carries its round index, so the app can recount everything under any filter. Rebuild the data after pulling this version.
 - The Next.js app (`src/`) reads those files through `/api/data/...`.
 
 Buy types use team loadout value at barrier drop: eco under 6,000, half buy under 18,500, full buy above.

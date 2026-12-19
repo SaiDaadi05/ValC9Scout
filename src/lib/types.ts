@@ -68,7 +68,17 @@ export interface RoundRow {
   clutch: number | null;
   cw: boolean | null;
   after: boolean | null | undefined;
+  /** players holding an Operator this round (bought or picked up) */
+  oph?: string[];
+  /** one line per player: see PlayerRound */
+  ps?: PlayerRound[];
 }
+
+/** [playerId, kills, died, openingKill, openingDeath, kast, traded, damage, headshotHits, hits, utility, ultimates, inClutch, operatorKills] */
+export type PlayerRound = [string, number, 0 | 1, 0 | 1, 0 | 1, 0 | 1, 0 | 1, number, number, number, number, number, 0 | 1, number];
+
+/** [roundIndex, playerId, castKeyIndex, time, flags (1 before first kill, 2 after plant), zoneIndex or -1] */
+export type CastLogRow = [number, string, number, number, number, number];
 
 export interface PoolRow {
   w: number;
@@ -183,16 +193,16 @@ export interface Operator {
   byMapSide: { map: string; side: Side; rounds: number; op: number }[];
 }
 
-/** [u, v, t, side(0 atk / 1 def), weapon, playerId, firstKill, roundWon] */
-export type KillPt = [number, number, number, 0 | 1, string | null, string, 0 | 1, boolean];
-/** [u, v, t, side, ability, agent, playerId, slot, aimDir] */
-export type CastPt = [number, number, number, 0 | 1, string, string | null, string, string | null, [number, number] | null];
-/** [u, v, t, site, won] */
-export type PlantPt = [number, number, number, string | null, boolean];
-/** [u, v, t, playerId] */
-export type SetupPt = [number, number, number, string];
-/** [u, v, t, side, playerId, isKill(1) / death(0)] */
-export type OpPt = [number, number, number, 0 | 1, string, 0 | 1];
+/** [u, v, t, side(0 atk / 1 def), weapon, playerId, firstKill, roundWon, roundIndex] */
+export type KillPt = [number, number, number, 0 | 1, string | null, string, 0 | 1, boolean, number?];
+/** [u, v, t, side, ability, agent, playerId, slot, aimDir, roundIndex] */
+export type CastPt = [number, number, number, 0 | 1, string, string | null, string, string | null, [number, number] | null, number?];
+/** [u, v, t, site, won, roundIndex] */
+export type PlantPt = [number, number, number, string | null, boolean, number?];
+/** [u, v, t, playerId, roundIndex] */
+export type SetupPt = [number, number, number, string, number?];
+/** [u, v, t, side, playerId, isKill(1) / death(0), roundIndex] */
+export type OpPt = [number, number, number, 0 | 1, string, 0 | 1, number?];
 
 export interface Spatial {
   kills: KillPt[];
@@ -225,6 +235,10 @@ export interface TeamProfile {
   orbs: number;
   names: Record<string, string>;
   core: string[];
+  /** [agent, ability, slot] for castLog rows */
+  castKeys?: [string, string, string][];
+  zones?: string[];
+  castLog?: CastLogRow[];
 }
 
 export interface League {

@@ -6,16 +6,20 @@ import { Card, Chip, Icon, SectionTitle } from "./ui";
 import { useReplay } from "@/lib/useData";
 import { agentColor, BUY_COLOR, BUY_LABEL, SIDE_COLOR, title } from "@/lib/format";
 import type { TeamProfile } from "@/lib/types";
+import type { Scope } from "@/lib/filters";
 
-const THEM_C = "#E11D48";
-const OPP_C = "#0284C7";
+const THEM_C = "#FB7185";
+const OPP_C = "#38BDF8";
 
-export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfile; map: string }) {
-  const games = them.games.filter((g) => g.map === map);
+export function RoundExplorer({ them, map, scope }: { them: TeamProfile; us: TeamProfile; map: string; scope: Scope }) {
+  const games = scope.games.filter((g) => g.map === map);
   const [gid, setGid] = useState<string | null>(null);
   const active = games.find((g) => g.gid === gid) ?? games[0];
   const { data: rep, loading } = useReplay(active?.gid ?? null);
-  const [rn, setRn] = useState(1);
+  // rounds of the open game that pass the filters
+  const matching = new Set(scope.rounds.filter((r) => r.gid === active?.gid).map((r) => r.rn));
+  const [rnSel, setRn] = useState<number | null>(null);
+  const rn = rnSel ?? Math.min(...matching, 99);
   const [t, setT] = useState(200);
   const [playing, setPlaying] = useState(false);
   const round = rep?.rounds.find((r) => r.rn === rn) ?? rep?.rounds[0];
@@ -59,7 +63,7 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
       { id: "casts", kind: "dots", points: casts, color: "#0EA5E9", opacity: 0.85 },
       { id: "kills", kind: "dots", points: kills, color: THEM_C },
     ];
-    if (round.plant?.uv && round.plant.t <= t) layers.push({ id: "plant", kind: "dots", points: [{ u: round.plant.uv[0], v: round.plant.uv[1], r: 14, color: "#7C3AED", label: "SPIKE", title: `Planted at ${round.plant.t}s` }], color: "#7C3AED" });
+    if (round.plant?.uv && round.plant.t <= t) layers.push({ id: "plant", kind: "dots", points: [{ u: round.plant.uv[0], v: round.plant.uv[1], r: 14, color: "#A78BFA", label: "SPIKE", title: `Planted at ${round.plant.t}s` }], color: "#A78BFA" });
     const events = [
       ...round.kills.map((k) => ({ t: k[0], kind: "kill" as const, text: `${nm(k[1])} killed ${nm(k[2])}`, sub: k[3] ? title(k[3]) : "", mine: team(k[1]) === tid })),
       ...round.casts.filter((c) => c[3] === "ULTIMATE").map((c) => ({ t: c[0], kind: "ult" as const, text: `${nm(c[1])} ultimate`, sub: title(c[2]), mine: team(c[1]) === tid })),
@@ -77,7 +81,7 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
         color="#14B8A6"
         sub="every kill, ability and plant, replayed on the map"
         right={
-          <select value={active?.gid} onChange={(e) => { setGid(e.target.value); setRn(1); setT(200); }} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[13px]">
+          <select value={active?.gid} onChange={(e) => { setGid(e.target.value); setRn(null); setT(200); }} className="rounded-lg border border-slate-300 bg-panel px-2 py-1.5 text-[13px]">
             {games.map((g) => (
               <option key={g.gid} value={g.gid}>
                 {g.date} vs {g.opp} ({g.score}–{g.oscore})
@@ -96,6 +100,7 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
             {rep.rounds.map((r) => {
               const won = r.win === tid;
               const sel = r.rn === round.rn;
+              const inScope = matching.has(r.rn);
               return (
                 <button
                   key={r.rn}
@@ -103,8 +108,8 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
                   aria-selected={sel}
                   onClick={() => { setRn(r.rn); setT(200); setPlaying(false); }}
                   title={`Round ${r.rn}: ${won ? them.team.name : opp?.[1]} won (${r.wt ?? ""}), ${them.team.name} ${BUY_LABEL[r.buy[tid]]}`}
-                  className={`flex h-11 w-9 flex-col items-center justify-center rounded-md text-[11px] font-bold ${sel ? "ring-2 ring-slate-900 ring-offset-1" : ""}`}
-                  style={{ background: won ? "#FFE4E6" : "#E0F2FE", color: won ? THEM_C : OPP_C }}
+                  className={`flex h-11 w-9 flex-col items-center justify-center rounded-md text-[11px] font-bold ${sel ? "ring-2 ring-slate-900 ring-offset-2 ring-offset-[#111a2d]" : ""}`}
+                  style={{ background: won ? "#FB718526" : "#38BDF826", color: won ? THEM_C : OPP_C, opacity: inScope || sel ? 1 : 0.3 }}
                 >
                   {r.rn}
                   <span className="mt-0.5 h-1.5 w-5 rounded-full" style={{ background: BUY_COLOR[r.buy[tid]] }} />
@@ -113,8 +118,9 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
             })}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-            <Chip color={THEM_C} tint="#FFE4E6">{them.team.name} won</Chip>
-            <Chip color={OPP_C} tint="#E0F2FE">{opp?.[1]} won</Chip>
+            <Chip color={THEM_C} tint="#FB718526">{them.team.name} won</Chip>
+            <Chip color={OPP_C} tint="#38BDF826">{opp?.[1]} won</Chip>
+            {matching.size < rep.rounds.length && <span>Faded rounds don&apos;t match the filters.</span>}
             {Object.entries(BUY_COLOR).map(([k, c]) => (
               <span key={k} className="flex items-center gap-1">
                 <span className="h-1.5 w-4 rounded-full" style={{ background: c }} /> {BUY_LABEL[k]}
@@ -135,7 +141,7 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-2 text-[13px]">
                 {Object.entries(rep.teams).map(([id, name]) => (
-                  <div key={id} className="rounded-xl p-2.5" style={{ background: id === tid ? "#FFF1F2" : "#F0F9FF" }}>
+                  <div key={id} className="rounded-xl p-2.5" style={{ background: id === tid ? "#FB718526" : "#38BDF81F" }}>
                     <div className="font-bold" style={{ color: id === tid ? THEM_C : OPP_C }}>
                       {name}
                     </div>
@@ -147,7 +153,7 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
                       {Object.entries(rep.players)
                         .filter(([, p]) => p.team === id)
                         .map(([pid, p]) => (
-                          <span key={pid} className="rounded bg-white px-1.5 py-0.5 text-[11px]" title={`${title(p.agent)} · ${round.weapons[pid] ?? "sidearm"}`}>
+                          <span key={pid} className="rounded bg-panel px-1.5 py-0.5 text-[11px]" title={`${title(p.agent)} · ${round.weapons[pid] ?? "sidearm"}`}>
                             <b style={{ color: agentColor(p.agent) }}>{p.name}</b> {round.weapons[pid] === "operator" ? "🎯" : ""}
                           </span>
                         ))}
@@ -160,7 +166,7 @@ export function RoundExplorer({ them, map }: { them: TeamProfile; us: TeamProfil
                   <li key={i}>
                     <button onClick={() => setT(e.t)} className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-100 ${e.t <= t ? "" : "opacity-40"}`}>
                       <span className="w-10 flex-none font-semibold tabular-nums text-slate-500">{e.t.toFixed(0)}s</span>
-                      <span className="mt-1.5 h-2 w-2 flex-none rounded-full" style={{ background: e.kind === "plant" || e.kind === "defuse" ? "#7C3AED" : e.mine ? THEM_C : OPP_C }} />
+                      <span className="mt-1.5 h-2 w-2 flex-none rounded-full" style={{ background: e.kind === "plant" || e.kind === "defuse" ? "#A78BFA" : e.mine ? THEM_C : OPP_C }} />
                       <span className="flex flex-col">
                         <span className="font-semibold">{e.text}</span>
                         <span className="text-xs text-slate-500">{e.sub}</span>
