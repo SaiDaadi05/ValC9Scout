@@ -30,8 +30,8 @@ export function duelSvg(duels: DuelPt[], names: Record<string, string>, grid: Wa
       ] as const) {
         if (f.length < 6) continue;
         const pts = trail(f, -10, 0, grid, 0.4);
-        if (pts.length > 1)
-          pathEls.push(<polyline key={`p${i}${c}`} points={pts.map(([u, v]) => `${u * 1000},${v * 1000}`).join(" ")} fill="none" stroke={c} strokeWidth={2.5} strokeOpacity={0.55} strokeDasharray={dash} strokeLinejoin="round" />);
+        if (pts)
+          pathEls.push(<path key={`p${i}${c}`} d={pts} fill="none" stroke={c} strokeWidth={2.5} strokeOpacity={0.55} strokeDasharray={dash} strokeLinejoin="round" />);
       }
     }
     const who = `${clock(t)} ${won ? names[ours] ?? "" : "Opponent"} killed ${won ? "an opponent" : names[ours] ?? ""}${weapon ? ` (${title(weapon)})` : ""}`;

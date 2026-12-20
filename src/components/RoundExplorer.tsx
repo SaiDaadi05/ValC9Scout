@@ -129,7 +129,7 @@ export function RoundExplorer({ them, map, scope }: { them: TeamProfile; us: Tea
       if (!f || !show.moves) continue;
       if (show.trails) {
         const tr = trail(f, Math.max(0, t - 5), t, grid, 0.4);
-        if (tr.length > 1) out.push(<polyline key={`t${pid}`} points={tr.map(([u, v]) => `${u * 1000},${v * 1000}`).join(" ")} fill="none" stroke={col(pid)} strokeWidth={3} strokeOpacity={0.45} strokeLinejoin="round" />);
+        if (tr) out.push(<path key={`t${pid}`} d={tr} fill="none" stroke={col(pid)} strokeWidth={3} strokeOpacity={0.45} strokeLinejoin="round" />);
       }
       const p = posAt(f, t, grid);
       if (!p) continue;
