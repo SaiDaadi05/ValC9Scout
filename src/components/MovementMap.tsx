@@ -14,13 +14,20 @@ import type { Side, TeamProfile } from "@/lib/types";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const T_MAX = 100;
+const OPP_C = "#FB7185";
+type Who = "them" | "both" | "us";
 
 /**
  * Every filtered round stacked on one map: where each player is at a moment of the round,
  * with a short trail and the abilities used around that moment.
  */
-export function MovementMap({ them, map, scope }: { them: TeamProfile; map: string; scope: Scope }) {
+export function MovementMap({ them, us, map, scope }: { them: TeamProfile; us?: TeamProfile; map: string; scope: Scope }) {
   const { data, loading, error } = useTracks(them.team.id, map);
+  const [who, setWho] = useState<Who>("them");
+  const ours = us && us.team.id !== them.team.id ? us : undefined;
+  const showUs = !!ours && who !== "them";
+  const showThem = who !== "us" || !ours;
+  const { data: usData } = useTracks(showUs ? ours!.team.id : null, map);
   const icons = useIcons();
   const grid = useWalkGrid(map);
   const { data: meta } = useMapMeta(map);
@@ -55,6 +62,11 @@ export function MovementMap({ them, map, scope }: { them: TeamProfile; map: stri
       return comp === "any" || compOf.get(r.gid) === comp;
     });
   }, [data, them, scope, side, comp, compOf]);
+  // our rounds on the other side of the map: their defense next to our attack and the other way round
+  const usRounds = useMemo(() => {
+    if (!showUs || !usData || !ours) return [];
+    return usData.rounds.filter(([ri, s]) => !!ours.rounds[ri] && (s === 0 ? "attacker" : "defender") !== side);
+  }, [showUs, usData, ours, side]);
 
   // the players in these rounds, most rounds first
   const players = useMemo(() => {
@@ -104,62 +116,83 @@ export function MovementMap({ them, map, scope }: { them: TeamProfile; map: stri
     return m;
   }, [rounds, t, meta]);
 
-  // routing around walls costs time; only do it when there are few paths on screen
-  const g = rounds.length * (only.length || 5) <= 260 ? grid : null;
+  // routes around walls are cached, so after the first frame this stays fast even with many rounds
+  const g = grid;
   const svg = useMemo(() => {
     const out: ReactNode[] = [];
-    const focus = (pid: string) => !only.length || only.includes(pid);
-    const ris = new Set<number>();
-    const sp = them.spatial[map];
-    for (const [ri, , tr] of rounds) {
-      ris.add(ri);
-      const r = them.rounds[ri];
-      const deaths = new Map((r.ps ?? []).filter((l) => l[2]).map((l) => [l[0], true]));
-      for (const [pid, f] of Object.entries(tr)) {
-        if (!focus(pid) || !scope.playerOk(pid)) continue;
-        const last = f[f.length - 3];
-        // after their last sample a player who died is gone; survivors hold their spot
-        if (t > last + 1 && deaths.has(pid)) continue;
-        if (trails) {
-          const pts = trail(f, Math.max(0, t - 6), t, g, 0.75);
-          if (pts.length > 1) out.push(<polyline key={`t${ri}-${pid}`} points={pts.map(([u, v]) => `${u * 1000},${v * 1000}`).join(" ")} fill="none" stroke={ACCENT} strokeWidth={2} strokeOpacity={only.length ? 0.5 : 0.22} strokeLinejoin="round" />);
+    const both = showThem && showUs;
+    const layer = (team: TeamProfile, rs: typeof rounds, color: string, focus: (pid: string) => boolean, tag: string) => {
+      const ris = new Set<number>();
+      for (const [ri, , tr] of rs) {
+        ris.add(ri);
+        const r = team.rounds[ri];
+        const deaths = new Map((r.ps ?? []).filter((l) => l[2]).map((l) => [l[0], true]));
+        for (const [pid, f] of Object.entries(tr)) {
+          if (!focus(pid)) continue;
+          const last = f[f.length - 3];
+          // after their last sample a player who died is gone; survivors hold their spot
+          if (t > last + 1 && deaths.has(pid)) continue;
+          if (trails) {
+            const pts = trail(f, Math.max(0, t - 6), t, g, 0.75);
+            if (pts) out.push(<path key={`t${tag}${ri}-${pid}`} d={pts} fill="none" stroke={color} strokeWidth={2} strokeOpacity={only.length ? 0.5 : 0.22} strokeLinejoin="round" />);
+          }
+          const p = posAt(f, t, g);
+          if (!p) continue;
+          out.push(<circle key={`p${tag}${ri}-${pid}`} cx={p.u * 1000} cy={p.v * 1000} r={only.length && tag === "t" ? 7 : 5} fill={color} fillOpacity={p.gap > 4 ? 0.35 : 0.8} stroke="#0B1120" strokeWidth={1.5} />);
         }
-        const p = posAt(f, t, g);
-        if (!p) continue;
-        out.push(<circle key={`p${ri}-${pid}`} cx={p.u * 1000} cy={p.v * 1000} r={only.length ? 7 : 5} fill={ACCENT} fillOpacity={p.gap > 4 ? 0.35 : 0.8} stroke="#0B1120" strokeWidth={1.5} />);
       }
-    }
-    if (util && sp) {
-      for (const [i, c] of sp.casts.entries()) {
-        if (c[9] === undefined || !ris.has(c[9]) || c[2] > t || c[2] < t - 4 || !focus(c[6])) continue;
-        const ic = icons.ability(c[4]);
-        if (!ic) continue;
-        out.push(
-          <g key={`c${i}`} opacity={1 - (t - c[2]) / 6}>
-            <title>{`${them.names[c[6]] ?? ""}: ${ic.name} at ${clock(Math.max(0, c[2]))}`}</title>
-            <circle cx={c[0] * 1000} cy={c[1] * 1000} r={11} fill="#0B1120" stroke="#F1F5F9" strokeWidth={1.5} />
-            <image href={ic.src} x={c[0] * 1000 - 7} y={c[1] * 1000 - 7} width={14} height={14} />
-          </g>,
-        );
+      const sp = team.spatial[map];
+      if (util && sp) {
+        for (const [i, c] of sp.casts.entries()) {
+          if (c[9] === undefined || !ris.has(c[9]) || c[2] > t || c[2] < t - 4 || !focus(c[6])) continue;
+          const ic = icons.ability(c[4]);
+          if (!ic) continue;
+          out.push(
+            <g key={`c${tag}${i}`} opacity={1 - (t - c[2]) / 6}>
+              <title>{`${team.names[c[6]] ?? ""}: ${ic.name} at ${clock(Math.max(0, c[2]))}`}</title>
+              <circle cx={c[0] * 1000} cy={c[1] * 1000} r={11} fill="#0B1120" stroke={both ? color : "#F1F5F9"} strokeWidth={1.5} />
+              <image href={ic.src} x={c[0] * 1000 - 7} y={c[1] * 1000 - 7} width={14} height={14} />
+            </g>,
+          );
+        }
       }
-    }
+    };
+    if (showUs && ours) layer(ours, usRounds, ACCENT, () => true, "u");
+    if (showThem) layer(them, rounds, both ? OPP_C : ACCENT, (pid) => (!only.length || only.includes(pid)) && scope.playerOk(pid), "t");
     return out;
-  }, [rounds, t, trails, util, only, g, them, map, icons, scope]);
+  }, [rounds, usRounds, showThem, showUs, ours, t, trails, util, only, g, them, map, icons, scope]);
 
   const buys = [...new Set(rounds.map(([ri]) => them.rounds[ri].buy))];
   return (
     <Card>
-      <SectionTitle sub="Every round that matches the filters, stacked on one map. Each dot is one player in one round at the chosen moment; the line behind it is their last 6 seconds. Positions come from what the match feed records and are estimated between sightings (faded dots).">
+      <SectionTitle sub="Every round that matches the filters, stacked on one map. Each dot is one player in one round at the chosen moment; the line behind it is their last 6 seconds. Positions come from what the match feed records and are estimated between sightings (faded dots). Both adds your team&apos;s rounds on the other side of the map, so their defense shows next to your attack.">
         Movement across rounds
       </SectionTitle>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {ours && (
+          <Segmented
+            value={who}
+            onChange={setWho}
+            options={[
+              { value: "them", label: them.team.name },
+              { value: "both", label: "Both" },
+              { value: "us", label: ours.team.name },
+            ]}
+          />
+        )}
         {!globalSide && <Segmented value={side} onChange={setSide} options={[{ value: "defender", label: "Defense" }, { value: "attacker", label: "Attack" }]} />}
         <div className="flex flex-wrap items-center gap-1.5">
           <Toggle on={trails} color={ACCENT} onClick={() => setTrails((x) => !x)}>Trails</Toggle>
           <Toggle on={util} color={ACCENT} onClick={() => setUtil((x) => !x)}>Abilities</Toggle>
         </div>
         <span className="text-[12.5px] text-slate-400">
-          {rounds.length} {side === "attacker" ? "attack" : "defense"} rounds{buys.length && buys.length < 4 ? ` · ${buys.map((b) => BUY_LABEL[b]).join(", ")}` : ""}
+          {showThem && (
+            <>
+              {them.team.name}: {rounds.length} {side === "attacker" ? "attack" : "defense"} rounds{buys.length && buys.length < 4 ? ` · ${buys.map((b) => BUY_LABEL[b]).join(", ")}` : ""}
+            </>
+          )}
+          {showThem && showUs && " · "}
+          {showUs && ours && `${ours.team.name}: ${usRounds.length} ${side === "attacker" ? "defense" : "attack"} rounds`}
         </span>
       </div>
       {comps.length > 1 && (
@@ -204,8 +237,14 @@ export function MovementMap({ them, map, scope }: { them: TeamProfile; map: stri
               </button>
             ))}
             <span className="ml-auto flex items-center gap-3 text-[12px] text-slate-400">
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> seen there</span>
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-400/35" /> estimated</span>
+              {showThem && showUs && ours && (
+                <>
+                  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: OPP_C }} /> {them.team.name}</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> {ours.team.name}</span>
+                </>
+              )}
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-slate-300" /> seen there</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-slate-300/35" /> estimated</span>
             </span>
           </div>
         </div>

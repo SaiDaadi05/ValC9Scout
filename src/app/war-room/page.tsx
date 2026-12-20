@@ -399,7 +399,7 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
           <Switch on={adv.replay} onClick={() => toggleAdv("replay")} label="Round replay" />
         </div>
       </div>
-      {adv.movement && <MovementMap key={`mv${activeMap}`} them={them} map={activeMap} scope={scope} />}
+      {adv.movement && <MovementMap key={`mv${activeMap}`} them={them} us={us} map={activeMap} scope={scope} />}
       {adv.replay && <RoundExplorer key={activeMap} them={them} us={us} map={activeMap} scope={scope} />}
     </>
   );

@@ -97,12 +97,14 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
     update((s) => {
       // an agent dragged straight from the palette joins that side's lineup, so its abilities show up
       const r = s.rosters[it.team];
-      const rosters = it.kind === "agent" && !r.includes(it.agent) && r.length < 5 ? { ...s.rosters, [it.team]: [...r, it.agent] } : s.rosters;
+      const rosters = it.kind === "agent" && !r.includes(it.agent) ? { ...s.rosters, [it.team]: [...r, it.agent] } : s.rosters;
       return { ...s, rosters, items: [...s.items, { ...it, id, u, v, rot: it.team === "def" ? 180 : 0, vision: it.kind === "agent" ? false : true }] };
     });
     setSel(id);
   };
   const setItem = (id: number, f: (i: Item) => Item) => update((s) => ({ ...s, items: s.items.map((i) => (i.id === id ? f(i) : i)) }));
+  const dropFromLineup = (t: Team, agentKey: string) =>
+    update((s) => ({ ...s, rosters: { ...s.rosters, [t]: s.rosters[t].filter((a) => a !== agentKey) } }));
   const remove = (id: number) => {
     update((s) => ({ ...s, items: s.items.filter((i) => i.id !== id) }));
     setSel(null);
@@ -122,7 +124,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
   const toggleRoster = (agentKey: string) =>
     update((s) => {
       const r = s.rosters[team];
-      const next = r.includes(agentKey) ? r.filter((a) => a !== agentKey) : r.length >= 5 ? r : [...r, agentKey];
+      const next = r.includes(agentKey) ? r.filter((a) => a !== agentKey) : [...r, agentKey];
       return { ...s, rosters: { ...s.rosters, [team]: next } };
     });
 
@@ -170,7 +172,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">{team === "atk" ? "Attack" : "Defense"} lineup · {roster.length}/5</span>
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">{team === "atk" ? "Attack" : "Defense"} lineup · {roster.length}</span>
             <span className="sr-only">Click an agent to add it, or drag it straight onto the map.</span>
             {team !== st.us && theirComp && theirComp.length === 5 && (
               <button onClick={() => update((s) => ({ ...s, rosters: { ...s.rosters, [team]: theirComp.map((a) => a.toLowerCase()) } }))} className="text-[12px] font-medium text-sky-300 hover:underline">
@@ -224,6 +226,9 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
                     );
                   })}
                 </div>
+                <button onClick={() => dropFromLineup(team, k)} title={`Take ${a.name} out of the lineup`} aria-label={`Take ${a.name} out of the lineup`} className="ml-auto flex h-7 w-7 flex-none items-center justify-center rounded-md text-[16px] leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-900">
+                  ×
+                </button>
               </div>
             );
           })}
@@ -353,9 +358,22 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
                     >
                       <title>Drag to turn</title>
                     </polygon>}
-                    <circle cx={x} cy={y} r={r + 3} fill="#0B1120" stroke={color(it.team)} strokeWidth={isSel ? 5 : 3} />
+                    <circle cx={x} cy={y} r={r + 3} fill="#0B1120" stroke={color(it.team)} strokeWidth={isSel ? 5 : 3} onDoubleClick={() => remove(it.id)} />
                     {src && <image href={src} x={x - r * (it.kind === "agent" ? 1 : 0.75)} y={y - r * (it.kind === "agent" ? 1 : 0.75)} width={r * (it.kind === "agent" ? 2 : 1.5)} height={r * (it.kind === "agent" ? 2 : 1.5)} clipPath={it.kind === "agent" ? "url(#tb-circle)" : undefined} style={{ pointerEvents: "none" }} />}
                   </g>
+                  {isSel && (
+                    <g
+                      className="cursor-pointer"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        remove(it.id);
+                      }}
+                    >
+                      <title>Remove</title>
+                      <circle cx={x + r + 6} cy={y - r - 6} r={11} fill="#F1F5F9" stroke="#0B1120" strokeWidth={2} />
+                      <path d={`M${x + r + 2} ${y - r - 10}l8 8M${x + r + 10} ${y - r - 10}l-8 8`} stroke="#0B1120" strokeWidth={2.5} strokeLinecap="round" />
+                    </g>
+                  )}
                 </g>
               );
             })}
@@ -384,7 +402,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
           </div>
         ) : (
           <p className="text-[12.5px] text-slate-500">
-            Drag an agent or ability onto the map (or click it, then click the map). Click something on the map to move it, turn an agent by dragging the small notch on its edge, and turn anything with the Facing slider or the [ and ] keys, and remove it with Delete. Sizes are approximate. The board is saved per map in this browser.
+            Drag an agent or ability onto the map (or click it, then click the map). Click something on the map to move it, turn an agent by dragging the small notch on its edge, and turn anything with the Facing slider or the [ and ] keys, and remove it with the × that appears when it is selected, a double-click, or Delete. Lineups can have any number of agents. Sizes follow the game wiki. The board is saved per map in this browser.
           </p>
         )}
       </div>

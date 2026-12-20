@@ -231,11 +231,39 @@ export interface TrackPos {
 const RUN = 0.05;
 
 /**
- * Where a player was at time t, from their samples. Between samples the player is moved at an even
- * pace along the walkable path (or a straight line without a grid). Returns null before the first
- * or after the last sample when `hold` is false.
+ * Samples the feed gets wrong: positions outside the map (some abilities report a far-away spot)
+ * and single spikes far from both neighbours while those neighbours sit close together.
  */
-export function posAt(f: number[], t: number, g: WalkGrid | null, hold = true): TrackPos | null {
+const cleaned = new WeakMap<number[], number[]>();
+export function cleanTrack(raw: number[]): number[] {
+  const hit = cleaned.get(raw);
+  if (hit) return hit;
+  const pts: number[][] = [];
+  for (let i = 0; i + 2 < raw.length; i += 3) {
+    const u = raw[i + 1];
+    const v = raw[i + 2];
+    if (u >= -0.01 && u <= 1.01 && v >= -0.01 && v <= 1.01) pts.push([raw[i], u, v]);
+  }
+  const d = (a: number[], b: number[]) => Math.hypot(a[1] - b[1], a[2] - b[2]);
+  const out: number[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i + 1];
+    if (a && b && d(a, pts[i]) > 0.15 && d(pts[i], b) > 0.15 && d(a, b) < 0.06) continue;
+    out.push(pts[i][0], pts[i][1], pts[i][2]);
+  }
+  cleaned.set(raw, out);
+  return out;
+}
+
+/**
+ * Where a player was at time t, from their samples. In a gap the player waits at the last recorded
+ * spot and walks the path to the next one at running speed, arriving just in time. Faster than any
+ * run (a teleport or dash) they jump at the next sample instead of sliding. Returns null before the
+ * first or after the last sample when `hold` is false.
+ */
+export function posAt(raw: number[], t: number, g: WalkGrid | null, hold = true): TrackPos | null {
+  const f = cleanTrack(raw);
   const k = f.length / 3;
   if (!k) return null;
   const [t0, u0, v0] = at(f, 0);
@@ -263,6 +291,8 @@ export function posAt(f: number[], t: number, g: WalkGrid | null, hold = true): 
   }
   // The feed says nothing about when inside the gap they moved. Keep them where they were last seen
   // and start moving only when they must, at running speed, to reach the next sighting in time.
+  // too far to run in the time: a teleport, dash or bad sample, so no slide across walls
+  if (tot > 0.04 && tot / Math.max(0.01, tb - ta) > RUN * 3) return t < tb - 0.05 ? { u: ua, v: va, gap, seen: ta } : { u: ub, v: vb, gap, seen: ta };
   const go = Math.max(ta, tb - tot / RUN);
   if (t < go) return { u: ua, v: va, gap, held: true, seen: ta };
   const frac = (t - go) / Math.max(0.01, tb - go);
@@ -277,14 +307,40 @@ export function posAt(f: number[], t: number, g: WalkGrid | null, hold = true): 
   return { u: ub, v: vb, gap, seen: ta };
 }
 
-/** Path drawn by a player between t0 and t1, following walls when a grid is given. */
-export function trail(f: number[], t0: number, t1: number, g: WalkGrid | null, step = 0.5): [number, number][] {
-  const out: [number, number][] = [];
+/**
+ * Path drawn by a player between t0 and t1 as SVG path data in the 0..1000 map box, following walls
+ * when a grid is given. Jumps (teleports) and straight lines through walls (no path found) are left
+ * as breaks instead of lines across the map.
+ */
+export function trail(f: number[], t0: number, t1: number, g: WalkGrid | null, step = 0.5, full: WalkGrid | null = g): string {
+  let d = "";
+  let prev: TrackPos | null = null;
+  let run = 0;
   for (let t = t0; t <= t1 + 1e-6; t += step) {
     const p = posAt(f, t, g, false);
-    if (p) out.push([p.u, p.v]);
+    if (!p) {
+      prev = null;
+      continue;
+    }
+    const jump = prev && (Math.hypot(p.u - prev.u, p.v - prev.v) > RUN * 3 * step + 0.01 || (full && !clearUV(full, prev, p)));
+    if (!prev || jump) {
+      d += `M${(p.u * 1000).toFixed(1)} ${(p.v * 1000).toFixed(1)}`;
+      run = 0;
+    } else {
+      d += `L${(p.u * 1000).toFixed(1)} ${(p.v * 1000).toFixed(1)}`;
+      run++;
+    }
+    prev = p;
   }
-  return out;
+  return run || d.includes("L") ? d : "";
+}
+
+function clearUV(g: WalkGrid, a: { u: number; v: number }, b: { u: number; v: number }) {
+  const n = g.n;
+  const cell = (u: number, v: number) => nearestOk(g, Math.min(n - 1, Math.max(0, Math.floor(u * n))), Math.min(n - 1, Math.max(0, Math.floor(v * n))));
+  const s = cell(a.u, a.v);
+  const e = cell(b.u, b.v);
+  return s === null || e === null || s === e || lineClear(g, s, e);
 }
 
 /**
