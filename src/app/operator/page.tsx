@@ -292,9 +292,10 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
             {scope.narrowed ? ", within the filters on the left" : ""}.
           </span>
         </Card>
-        <div className="flex flex-col gap-5">
-          <Card>
-            <SectionTitle sub="Share of rounds with an Operator bought">By map</SectionTitle>
+        <Card>
+          <SectionTitle step="4" hint="How often they bring an Operator on each map and each kind of buy, and when in the round it gets its kills.">When they bring it</SectionTitle>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Rounds with an Operator, by map</span>
             <table className="t">
               <thead>
                 <tr>
@@ -317,24 +318,24 @@ function Report({ them, us, league, scope, usScope }: { them: TeamProfile; us: T
                 ))}
               </tbody>
             </table>
-          </Card>
-          <Card>
-            <SectionTitle>By their buy</SectionTitle>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Rounds with an Operator, by their buy</span>
             {(["pistol", "eco", "half", "full"] as const).map((b) => {
               const [n, o] = byBuy[b] ?? [0, 0];
               return (
                 <div key={b} className="grid grid-cols-[80px_1fr] items-center gap-2 text-[13px]">
                   <span className="font-semibold">{BUY_LABEL[b]}</span>
-                  <Bar value={o} max={Math.max(1, n)} color={ACCENT} width="100%" label={`${pct(o / Math.max(1, n))} (${o}/${n})`} />
+                  <Bar value={o} max={Math.max(1, n)} color={ACCENT} width="100%" label={`${pct(o / Math.max(1, n))} (${o} of ${n} rounds)`} />
                 </div>
               );
             })}
-          </Card>
-          <Card>
-            <SectionTitle sub="Seconds after barriers drop">When it kills</SectionTitle>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">When it gets kills (seconds after barriers drop)</span>
             <MiniBars values={killsTime} labels={TIME_LABELS} color={RED} height={70} />
-          </Card>
-        </div>
+          </div>
+        </Card>
       </div>
     </>
   );

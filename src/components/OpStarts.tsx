@@ -8,7 +8,36 @@ import { posAt } from "@/lib/walk";
 import { zoneOf } from "@/lib/zones";
 import { ACCENT, BUY_LABEL, title } from "@/lib/format";
 import type { Scope } from "@/lib/filters";
-import type { Buy, OpSource, Side, TeamProfile } from "@/lib/types";
+import type { Buy, OpSource, RoundRow, Side, TeamProfile } from "@/lib/types";
+
+type RoundKind = "any" | "pistol" | "afterWin" | "afterLoss" | "first" | "second";
+const KINDS: { key: RoundKind; label: string; ok: (r: RoundRow) => boolean }[] = [
+  { key: "any", label: "Any", ok: () => true },
+  { key: "afterWin", label: "After a win", ok: (r) => r.after === true },
+  { key: "afterLoss", label: "After a loss", ok: (r) => r.after === false },
+  { key: "pistol", label: "Round after pistol", ok: (r) => r.rn === 2 || r.rn === 14 },
+  { key: "first", label: "First half", ok: (r) => r.rn <= 12 },
+  { key: "second", label: "Second half", ok: (r) => r.rn > 12 },
+];
+const BUY_OPTS: { value: Buy | "any"; label: string }[] = [
+  { value: "any", label: "Any" },
+  { value: "eco", label: "Eco" },
+  { value: "half", label: "Half buy" },
+  { value: "full", label: "Full buy" },
+];
+
+function Chips<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="w-[110px] truncate text-[12px] text-slate-400">{label}</span>
+      {options.map((o) => (
+        <button key={o.value} onClick={() => onChange(o.value)} aria-pressed={value === o.value} className={`rounded-md px-2.5 py-1 text-[12.5px] font-medium ${value === o.value ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-500 hover:text-slate-800"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const SRC: Record<OpSource, string> = { b: "Bought", k: "Kept", a: "Picked up after a round*", m: "Picked up mid-round*" };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -20,6 +49,8 @@ export function OpStarts({ them, map, scope }: { them: TeamProfile; map: string;
   const [t, setT] = useState<"5" | "10" | "20">("10");
   const [side, setSide] = useState<Side | "both">("defender");
   const [obuy, setObuy] = useState<Buy | "any">("any");
+  const [buy, setBuy] = useState<Buy | "any">("any");
+  const [kind, setKind] = useState<RoundKind>("any");
   const rows = useMemo(() => {
     if (!data) return [];
     const out: { ri: number; pid: string; src: OpSource; u: number; v: number; zone: string }[] = [];
@@ -28,6 +59,8 @@ export function OpStarts({ them, map, scope }: { them: TeamProfile; map: string;
       if (!r || !scope.okRound[ri] || !r.oph?.length) continue;
       if (side !== "both" && (s === 0 ? "attacker" : "defender") !== side) continue;
       if (obuy !== "any" && r.obuy !== obuy) continue;
+      if (buy !== "any" && r.buy !== buy) continue;
+      if (!KINDS.find((k) => k.key === kind)!.ok(r)) continue;
       r.oph.forEach((pid, i) => {
         const f = tr[pid];
         if (!f || !scope.playerOk(pid)) return;
@@ -37,7 +70,7 @@ export function OpStarts({ them, map, scope }: { them: TeamProfile; map: string;
       });
     }
     return out;
-  }, [data, them, scope, side, obuy, t, meta]);
+  }, [data, them, scope, side, obuy, buy, kind, t, meta]);
   const zones = useMemo(() => {
     const c = new Map<string, number>();
     for (const r of rows) c.set(r.zone, (c.get(r.zone) ?? 0) + 1);
@@ -55,14 +88,9 @@ export function OpStarts({ them, map, scope }: { them: TeamProfile; map: string;
           <Segmented value={side} onChange={setSide} options={[{ value: "defender", label: "Defense" }, { value: "attacker", label: "Attack" }, { value: "both", label: "Both" }]} />
           <Segmented value={t} onChange={setT} options={[{ value: "5", label: "At 0:05" }, { value: "10", label: "At 0:10" }, { value: "20", label: "At 0:20" }]} />
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[12px] text-slate-400">Opponent&apos;s buy</span>
-          {(["any", "eco", "half", "full"] as const).map((b) => (
-            <button key={b} onClick={() => setObuy(b)} className={`rounded-md px-2.5 py-1 text-[12.5px] font-medium ${obuy === b ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-500 hover:text-slate-800"}`}>
-              {b === "any" ? "Any" : BUY_LABEL[b]}
-            </button>
-          ))}
-        </div>
+        <Chips label={`${them.team.name} buy`} value={buy} onChange={setBuy} options={BUY_OPTS} />
+        <Chips label="Opponent's buy" value={obuy} onChange={setObuy} options={BUY_OPTS} />
+        <Chips label="Round" value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k.key, label: k.label }))} />
         {error ? (
           <div className="rounded-lg bg-canvas p-4 text-[13px] text-slate-500">No movement data. Run the pipeline again.</div>
         ) : loading ? (
