@@ -123,7 +123,7 @@ export function MapCanvas({
     <div className={`relative aspect-square w-full overflow-hidden rounded-2xl border border-edge ${dark ? "bg-slate-900" : "map-glow"} ${className}`}>
       {!dark && <span aria-hidden className="pointer-events-none absolute inset-[7%] rounded-full border border-sky-300/25 shadow-[0_0_80px_rgba(56,189,248,.18),inset_0_0_60px_rgba(56,189,248,.12)]" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mapImage(map)} alt={`${map} minimap`} className="absolute inset-0 h-full w-full select-none drop-shadow-[0_0_10px_rgba(56,189,248,.35)]" draggable={false} />
+      <img src={mapImage(map)} alt={`${map} minimap`} className="absolute inset-0 h-full w-full select-none [filter:sepia(1)_hue-rotate(168deg)_saturate(2.2)_brightness(.8)_drop-shadow(0_0_10px_rgba(56,189,248,.35))]" draggable={false} />
       {error && <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">No map layout for {map}</div>}
       {layers
         .filter((l) => l.kind === "heat" && l.points.length)

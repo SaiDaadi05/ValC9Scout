@@ -154,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             aria-label="Matchup and filters"
             className={`scroll-thin fixed bottom-0 left-[84px] top-16 z-30 w-[264px] flex-none overflow-y-auto py-4 pr-3 transition-transform lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:translate-x-0 ${sideOpen ? "translate-x-0" : "-translate-x-[calc(100%+84px)]"} ${hasFilters ? "" : "lg:hidden"}`}
           >
-            <div className="flex flex-col gap-5 rounded-2xl border border-edge bg-panel p-4">
+            <div className="flex flex-col gap-5 rounded-2xl border border-edge bg-[#0a131f]/95 p-4 backdrop-blur-xl lg:bg-panel">
               <section aria-label="Matchup" className="flex flex-col gap-1.5 md:hidden">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Matchup</span>
                 <TeamSelect label="Your team" value={usId} onChange={setUs} teams={teams} color={US_COLOR} />
@@ -171,7 +171,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </main>
 
         {coachOpen && !print && (
-          <aside aria-label="Coach AI" className="fixed bottom-0 right-0 top-16 z-40 w-[360px] max-w-[92vw] border-l border-edge bg-panel shadow-2xl 2xl:sticky 2xl:top-16 2xl:h-[calc(100vh-4rem)] 2xl:shadow-none">
+          <aside aria-label="Coach AI" className="fixed bottom-0 right-0 top-16 z-40 w-[360px] max-w-[92vw] border-l border-edge bg-[#0a131f]/95 shadow-2xl backdrop-blur-xl 2xl:sticky 2xl:top-16 2xl:h-[calc(100vh-4rem)] 2xl:shadow-none">
             <CoachPanel page={page} onClose={() => setCoachOpen(false)} />
           </aside>
         )}
