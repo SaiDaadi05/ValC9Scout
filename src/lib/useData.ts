@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Index, League, MapMeta, Replay, TeamProfile, TeamTracks } from "./types";
+import type { Index, League, MapMeta, Replay, TeamPatterns, TeamProfile, TeamTracks } from "./types";
 
 const cache = new Map<string, Promise<unknown>>();
 
@@ -50,4 +50,5 @@ export const useLeague = (circuit: string | null) => useJson<League>(circuit ? `
 export const useMapMeta = (map: string | null) => useJson<MapMeta>(map ? `maps/${map}.json` : null);
 export const useReplay = (gid: string | null) => useJson<Replay>(gid ? `games/${gid}.json` : null);
 export const useTracks = (team: string | null, map: string | null) => useJson<TeamTracks>(team && map ? `tracks/${team}-${map}.json` : null);
+export const usePatterns = (team: string | null) => useJson<TeamPatterns>(team ? `patterns/${team}.json` : null);
 export const mapImage = (map: string) => `/api/data/maps/${map}.png`;

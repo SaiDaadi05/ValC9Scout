@@ -4,7 +4,7 @@ import path from "node:path";
 const DATA_DIR = process.env.SCOUT_DATA_DIR ?? path.join(process.cwd(), "data", "generated");
 
 // Only serve files the pipeline writes: index, teams, league, games, map images and agent / ability icons.
-const ALLOWED = /^(index\.json|teams\/\d+\.json|league\/(vct|gc)\.json|games\/[A-Za-z0-9-]+\.json|tracks\/\d+-[a-z]+\.json|maps\/[a-z]+\.(json|png)|icons\/(index\.json|[a-z0-9]+(-[A-Z0-9_]+)?\.png))$/;
+const ALLOWED = /^(index\.json|teams\/\d+\.json|league\/(vct|gc)\.json|games\/[A-Za-z0-9-]+\.json|tracks\/\d+-[a-z]+\.json|patterns\/\d+\.json|maps\/[a-z]+\.(json|png)|icons\/(index\.json|[a-z0-9]+(-[A-Z0-9_]+)?\.png))$/;
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/data/[...path]">) {
   const { path: parts } = await ctx.params;

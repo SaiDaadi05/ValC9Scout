@@ -7,3 +7,4 @@ python3 extract.py
 python3 assets.py || echo "warning: could not reach valorant-api.com, using drawn map layouts and no icons"
 python3 geometry.py
 python3 aggregate.py
+python3 patterns.py
