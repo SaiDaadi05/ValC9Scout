@@ -90,7 +90,12 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
   const place = (it: Omit<Item, "id" | "u" | "v" | "rot" | "vision">, u: number, v: number) => {
     const id = st.items.reduce((m, i) => Math.max(m, i.id), 0) + 1;
     // face the other side's spawn by default: defenders look down, attackers look up
-    update((s) => ({ ...s, items: [...s.items, { ...it, id, u, v, rot: it.team === "def" ? 180 : 0, vision: it.kind === "agent" ? false : true }] }));
+    update((s) => {
+      // an agent dragged straight from the palette joins that side's lineup, so its abilities show up
+      const r = s.rosters[it.team];
+      const rosters = it.kind === "agent" && !r.includes(it.agent) && r.length < 5 ? { ...s.rosters, [it.team]: [...r, it.agent] } : s.rosters;
+      return { ...s, rosters, items: [...s.items, { ...it, id, u, v, rot: it.team === "def" ? 180 : 0, vision: it.kind === "agent" ? false : true }] };
+    });
     setSel(id);
   };
   const setItem = (id: number, f: (i: Item) => Item) => update((s) => ({ ...s, items: s.items.map((i) => (i.id === id ? f(i) : i)) }));
@@ -162,6 +167,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">{team === "atk" ? "Attack" : "Defense"} lineup · {roster.length}/5</span>
+            <span className="sr-only">Click an agent to add it, or drag it straight onto the map.</span>
             {team !== st.us && theirComp && theirComp.length === 5 && (
               <button onClick={() => update((s) => ({ ...s, rosters: { ...s.rosters, [team]: theirComp.map((a) => a.toLowerCase()) } }))} className="text-[12px] font-medium text-sky-300 hover:underline">
                 Use {theirName}&apos;s comp
@@ -172,7 +178,13 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
             {all.map((a) => {
               const on = roster.includes(a.key);
               return (
-                <button key={a.key} onClick={() => toggleRoster(a.key)} title={`${on ? "Remove" : "Add"} ${a.name}`} className={`aspect-square overflow-hidden rounded-md ${on ? "" : "opacity-35 grayscale hover:opacity-80"}`} style={{ boxShadow: on ? `inset 0 0 0 2px ${color(team)}` : undefined }}>
+                <button
+                  key={a.key}
+                  draggable
+                  onDragStart={(e) => e.dataTransfer.setData("text/plain", JSON.stringify({ kind: "agent", team, agent: a.key }))}
+                  onClick={() => toggleRoster(a.key)}
+                  title={`${a.name}: click to add to the lineup, or drag onto the map`}
+                  className={`aspect-square cursor-grab overflow-hidden rounded-md ${on ? "" : "opacity-50 grayscale hover:opacity-100 hover:grayscale-0"}`} style={{ boxShadow: on ? `inset 0 0 0 2px ${color(team)}` : undefined }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={a.src} alt={a.name} className="h-full w-full" />
                 </button>
@@ -183,7 +195,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
 
         <div className="flex flex-col gap-2">
           <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Drag onto the map</span>
-          {roster.length === 0 && <span className="text-[12.5px] text-slate-500">Pick agents above to build the lineup.</span>}
+          {roster.length === 0 && <span className="text-[12.5px] text-slate-500">Click agents above to build the lineup, or drag one straight onto the map. Their abilities appear here.</span>}
           {roster.map((k) => {
             const a = all.find((x) => x.key === k);
             if (!a) return null;

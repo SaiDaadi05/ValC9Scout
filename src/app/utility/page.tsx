@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Page } from "@/components/Page";
 import { MapCanvas, type Line } from "@/components/MapCanvas";
-import { Bar, Card, SectionTitle, Segmented, Stacked, Stat } from "@/components/ui";
+import { Bar, Card, Icon, SectionTitle, Segmented, Stacked, Stat } from "@/components/ui";
 import { ACCENT, num, pct, SLOT_KEY, SLOT_ORDER, title } from "@/lib/format";
 import type { AbilityRow, League, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
@@ -72,7 +72,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
     if (pp && pp.postPlant / pp.casts > 0.25) out.push(`${title(pp.ability)} is saved for after the plant ${pct(pp.postPlant / pp.casts)} of the time. Expect it on retakes.`);
     if (sel?.zones) {
       const z = Object.entries(sel.zones).sort((a, b) => b[1] - a[1])[0];
-      if (z) out.push(`Most ${title(sel.ability)} casts land in ${z[0]}.`);
+      if (z) out.push(`Most ${title(sel.ability)} casts are thrown from ${z[0]}.`);
     }
     return out.slice(0, 3);
   })();
@@ -153,20 +153,6 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
           })}
         </div>
       </Card>
-
-      {takeaways.length > 0 && (
-        <Card className="gap-2.5">
-          <SectionTitle>What stands out on {title(agent)}</SectionTitle>
-          <ul className="grid gap-2.5 md:grid-cols-3">
-            {takeaways.map((t) => (
-              <li key={t} className="flex gap-2.5 rounded-lg bg-canvas px-3 py-2.5 text-[13.5px] leading-snug text-slate-700">
-                <span className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-sky-400" />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       <Card>
         <SectionTitle step="3" hint={`How much they use each ${title(agent)} ability compared with every ${title(agent)} in the league. Click a row to see it on the map above.`}>{title(agent)} abilities vs the league</SectionTitle>
@@ -273,7 +259,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                 <MiniStat label="Round won when used" value={pct(sel.usedWon / Math.max(1, sel.usedRounds))} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Where it lands</span>
+                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">Where it&apos;s used from</span>
                 {Object.entries(sel.zones).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([z, n]) => (
                   <div key={z} className="grid grid-cols-[120px_1fr] items-center gap-2 text-[13px]">
                     <span className="truncate font-medium">{z}</span>
@@ -281,6 +267,7 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
                   </div>
                 ))}
               </div>
+              {takeaways.length > 0 && <StandsOut agent={agent} items={takeaways} />}
             </div>
           </div>
         </Card>
@@ -342,6 +329,27 @@ function Lab({ them, us, league, scope, usScope }: { them: TeamProfile; us: Team
   );
 }
 
+/** Key findings for the agent, styled to stand out from the rest of the page. */
+function StandsOut({ agent, items }: { agent: string; items: string[] }) {
+  // bold every number and percentage so the finding reads at a glance
+  const rich = (t: string) => t.split(/(\d+(?:\.\d+)?%?)/).map((part, i) => (/^\d/.test(part) ? <b key={i} className="font-display text-[17px] font-bold text-sky-300">{part}</b> : part));
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl bg-gradient-to-br from-sky-400/20 to-sky-400/5 p-4 ring-1 ring-sky-400/50">
+      <span className="flex items-center gap-2 font-display text-[16px] font-bold uppercase tracking-wide text-sky-300">
+        <Icon name="spark" size={18} /> What stands out on {title(agent)}
+      </span>
+      <ul className="flex flex-col gap-2">
+        {items.map((t) => (
+          <li key={t} className="flex gap-2.5 text-[14.5px] leading-snug text-slate-900">
+            <span className="mt-[8px] h-2 w-2 flex-none rounded-full bg-sky-400" />
+            <span>{rich(t)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col rounded-lg bg-canvas px-3 py-2">
@@ -386,33 +394,84 @@ function WhenThrown({ casts, phase }: { casts: [number, 0 | 1][]; phase: { from:
   return (
     <div className="flex flex-col gap-2">
       <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">When they throw it</span>
-      <svg viewBox={`0 0 ${BINS * W} ${H * 2 + 18}`} className="w-full">
-        <rect x={x(Math.max(-1, phase.from))} y={0} width={Math.max(0, Math.min(BINS * W, x(Math.min(phase.to, 200)) + (phase.to > 100 ? W : 0)) - x(Math.max(-1, phase.from)))} height={H * 2} fill="#38BDF81A" />
-        {bins[0].map((v, i) => (
-          <rect key={`a${i}`} x={i * W + 1} y={H - (v / max) * H} width={W - 2} height={(v / max) * H} rx={2} fill={ACCENT} />
-        ))}
-        {bins[1].map((v, i) => (
-          <rect key={`d${i}`} x={i * W + 1} y={H + 1} width={W - 2} height={(v / max) * H} rx={2} fill="#94A3B8" />
-        ))}
-        <line x1={0} x2={BINS * W} y1={H} y2={H} stroke="#475569" />
-        {[
-          [-1, "Buy"],
-          [20, "0:20"],
-          [40, "0:40"],
-          [60, "1:00"],
-          [80, "1:20"],
-        ].map(([t, l]) => (
-          <text key={l} x={(t as number) < 0 ? 1 : x(t as number)} y={H * 2 + 14} fontSize={10} fill="#94A3B8">
-            {l}
-          </text>
-        ))}
+      <svg viewBox={`0 0 ${BINS * W + 30} ${H * 2 + 26}`} className="w-full">
+        <defs>
+          <linearGradient id="wt-atk" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#7DD3FC" />
+            <stop offset="1" stopColor="#0284C7" />
+          </linearGradient>
+          <linearGradient id="wt-def" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#64748B" />
+            <stop offset="1" stopColor="#CBD5E1" />
+          </linearGradient>
+        </defs>
+        <g transform="translate(30 0)">
+          {/* grid lines and count labels */}
+          {[0.5, 1].map((f) => (
+            <g key={f}>
+              <line x1={0} x2={BINS * W} y1={H - f * H} y2={H - f * H} stroke="#334155" strokeDasharray="2 4" />
+              <line x1={0} x2={BINS * W} y1={H + f * H} y2={H + f * H} stroke="#334155" strokeDasharray="2 4" />
+              <text x={-4} y={H - f * H + 3} fontSize={8} fill="#64748B" textAnchor="end">{Math.round(max * f)}</text>
+              <text x={-4} y={H + f * H + 3} fontSize={8} fill="#64748B" textAnchor="end">{Math.round(max * f)}</text>
+            </g>
+          ))}
+          <text x={BINS * W - 2} y={9} fontSize={8.5} fill="#7DD3FC" textAnchor="end" fontWeight={700}>ATTACK</text>
+          <text x={BINS * W - 2} y={H * 2 - 3} fontSize={8.5} fill="#94A3B8" textAnchor="end" fontWeight={700}>DEFENSE</text>
+          {/* bars: brighter inside the chosen part of the round */}
+          {bins[0].map((v, i) => {
+            const t0 = i === 0 ? -1 : (i - 1) * BIN;
+            const inPhase = t0 >= phase.from && t0 < phase.to;
+            const h = (v / max) * (H - 2);
+            return (
+              <rect key={`a${i}`} x={i * W + 1.5} y={H - h} width={W - 3} height={Math.max(0, h)} rx={3} fill="url(#wt-atk)" opacity={inPhase ? 1 : 0.3}>
+                <title>{`Attack, ${i === 0 ? "buy phase" : `${clock(t0)}–${clock(t0 + BIN)}`}: ${v}`}</title>
+              </rect>
+            );
+          })}
+          {bins[1].map((v, i) => {
+            const t0 = i === 0 ? -1 : (i - 1) * BIN;
+            const inPhase = t0 >= phase.from && t0 < phase.to;
+            const h = (v / max) * (H - 2);
+            return (
+              <rect key={`d${i}`} x={i * W + 1.5} y={H + 1} width={W - 3} height={Math.max(0, h)} rx={3} fill="url(#wt-def)" opacity={inPhase ? 1 : 0.3}>
+                <title>{`Defense, ${i === 0 ? "buy phase" : `${clock(t0)}–${clock(t0 + BIN)}`}: ${v}`}</title>
+              </rect>
+            );
+          })}
+          <line x1={0} x2={BINS * W} y1={H + 0.5} y2={H + 0.5} stroke="#64748B" />
+          <line x1={W} x2={W} y1={0} y2={H * 2} stroke="#475569" strokeDasharray="3 3" />
+          {/* median markers */}
+          {([0, 1] as const).map((sd) => {
+            const m = q(times[sd], 0.5);
+            if (m === null) return null;
+            const mx = x(m) + W / 2;
+            return (
+              <g key={`m${sd}`}>
+                <line x1={mx} x2={mx} y1={sd === 0 ? 0 : H} y2={sd === 0 ? H : H * 2} stroke="#F8FAFC" strokeWidth={1.5} strokeDasharray="4 3" />
+                <rect x={mx - 17} y={sd === 0 ? 0 : H * 2 - 13} width={34} height={13} rx={6.5} fill="#F8FAFC" />
+                <text x={mx} y={sd === 0 ? 9.5 : H * 2 - 3.5} fontSize={8.5} fontWeight={700} textAnchor="middle" fill="#0B1120">{fmt(m) === "buy phase" ? "Buy" : fmt(m)}</text>
+              </g>
+            );
+          })}
+          {[
+            [-1, "Buy"],
+            [20, "0:20"],
+            [40, "0:40"],
+            [60, "1:00"],
+            [80, "1:20"],
+          ].map(([t, l]) => (
+            <text key={l} x={(t as number) < 0 ? W / 2 : x(t as number)} y={H * 2 + 16} fontSize={9.5} fill="#94A3B8" textAnchor={(t as number) < 0 ? "middle" : "start"}>
+              {l}
+            </text>
+          ))}
+        </g>
       </svg>
       <div className="flex flex-col gap-1 text-[13px] text-slate-600">
         {line(0)}
         {line(1)}
         {!casts.length && <span>No uses in this selection.</span>}
       </div>
-      <span className="text-[11.5px] text-slate-400">Bars above the line: attack. Below: defense. Each bar is 5 seconds.</span>
+      <span className="text-[11.5px] text-slate-400">Attack above the line, defense below. Each bar is 5 seconds; the white tag marks the usual time. Bars outside the chosen part of the round are dimmed.</span>
     </div>
   );
 }
