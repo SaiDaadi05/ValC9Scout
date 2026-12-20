@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { Barlow, Barlow_Condensed } from "next/font/google";
+import { Manrope } from "next/font/google";
 import { MatchProvider } from "@/components/MatchContext";
 import { Shell } from "@/components/Shell";
 import "./globals.css";
 
-// Barlow reads cleanly at small sizes; its condensed cut gives headings and big numbers a broadcast feel.
-const body = Barlow({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const display = Barlow_Condensed({ variable: "--font-grotesk", subsets: ["latin"], weight: ["500", "600", "700"] });
+// Manrope: open, round letters that stay readable at small sizes on the dark glass surfaces.
+const body = Manrope({ variable: "--font-inter", subsets: ["latin"], weight: ["300", "400", "500", "600", "700", "800"] });
+const display = Manrope({ variable: "--font-grotesk", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "ValC9Scout",

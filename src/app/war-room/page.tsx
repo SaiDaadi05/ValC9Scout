@@ -391,7 +391,7 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 bg-panel px-5 py-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-edge bg-panel px-5 py-3">
         <span className="font-display text-[17px] font-semibold uppercase tracking-wide text-slate-950">Advanced</span>
         <span className="text-[13px] text-slate-500">Turn on the deeper views you want to see.</span>
         <div className="ml-auto flex flex-wrap gap-2">

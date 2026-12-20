@@ -3,7 +3,6 @@
 import { useMemo, type ReactNode } from "react";
 import { useMatch } from "./MatchContext";
 import { pageFor } from "./nav";
-import Link from "next/link";
 import { sameFiltersForUs, scopeOf, type Scope } from "@/lib/filters";
 import type { League, TeamProfile } from "@/lib/types";
 
@@ -24,34 +23,22 @@ export function Page({ href, title, actions, children }: { href: string; title: 
   const scope = useMemo(() => (them ? scopeOf(them, filters, page.filters, { singleMap: page.singleMap }) : null), [them, filters, page]);
   const usScope = useMemo(() => (us ? scopeOf(us, filters, sameFiltersForUs(page.filters), { singleMap: page.singleMap, forUs: true }) : null), [us, filters, page]);
   const ready = us && them && scope && usScope ? { us, them, league, scope, usScope } : null;
-  const tabs = page.section.pages;
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-4 pb-24 pt-6 sm:px-8 lg:pb-12">
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-4 pb-24 pt-5 sm:px-6 lg:pb-12">
       <header className="flex flex-col gap-3">
-        {tabs.length > 1 && (
-          <nav aria-label={page.section.label} className="flex gap-1 border-b border-slate-100">
-            {tabs.map((t) => {
-              const on = t.href === page.href;
-              return (
-                <Link
-                  key={t.href}
-                  href={t.href}
-                  aria-current={on ? "page" : undefined}
-                  className={`-mb-px border-b-2 px-3 pb-2.5 text-[13.5px] font-medium transition-colors ${on ? "border-sky-400 text-slate-950" : "border-transparent text-slate-400 hover:text-slate-700"}`}
-                >
-                  {t.title}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          <h1 className="font-display text-[24px] font-semibold leading-tight tracking-tight text-slate-950">{ready ? title(ready) : page.title}</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-[24px] font-extrabold leading-tight tracking-tight text-slate-950">{ready ? title(ready) : page.title}</h1>
           {ready && page.filters.length > 0 && (
-            <span className="pb-1 text-[12.5px] text-slate-400">
-              {ready.scope.labels.length > 0 && <span className="text-sky-400">{ready.scope.labels.join(" · ")} · </span>}
-              {ready.scope.rounds.length.toLocaleString()} rounds, {ready.scope.games.length} maps
-            </span>
+            <>
+              {ready.scope.labels.map((l) => (
+                <span key={l} className="rounded-full border border-sky-400/40 bg-sky-400/10 px-3 py-1 text-[12.5px] font-semibold text-sky-200">
+                  {l}
+                </span>
+              ))}
+              <span className="glass rounded-full px-3 py-1 text-[12.5px] font-medium text-slate-500">
+                {ready.scope.rounds.length.toLocaleString()} rounds · {ready.scope.games.length} maps
+              </span>
+            </>
           )}
           {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </div>

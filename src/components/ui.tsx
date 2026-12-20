@@ -95,7 +95,7 @@ export function Icon({ name, size = 18 }: { name: keyof typeof ICONS | string; s
 /** Plain card. `accent` is accepted for older call sites and ignored: cards carry no color. */
 export function Card({ children, className = "", style, id }: { children: ReactNode; className?: string; accent?: string; style?: CSSProperties; id?: string }) {
   return (
-    <section id={id} className={`flex min-w-0 flex-col gap-4 rounded-xl border border-slate-100 bg-panel p-5 ${className}`} style={style}>
+    <section id={id} className={`flex min-w-0 flex-col gap-4 rounded-2xl border border-edge bg-panel p-5 shadow-[0_10px_40px_rgba(0,0,0,.28)] ${className}`} style={style}>
       {children}
     </section>
   );
@@ -106,8 +106,8 @@ export function SectionTitle({ children, sub, right, hint, step }: { children: R
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        {step && <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-sky-400/15 px-1.5 font-display text-[13px] font-bold text-sky-300">{step}</span>}
-        <h2 className="font-display text-[17px] font-semibold uppercase tracking-wide text-slate-900">{children}</h2>
+        {step && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-sky-400/15 px-2 text-[12px] font-extrabold text-sky-300">{step}</span>}
+        <h2 className="text-[16px] font-bold text-slate-950">{children}</h2>
         {sub && typeof sub === "string" && (
           <span title={sub} aria-label={sub} className="cursor-help text-slate-400 hover:text-slate-600">
             <Icon name="info" size={14} />
@@ -146,9 +146,9 @@ export function Bar({ value, max = 1, color, width = 72, height = 8, label }: { 
 /** Big number with a short label. Numbers are white unless `color` is the accent. */
 export function Stat({ label, value, sub, color }: { label: string; value: ReactNode; sub?: ReactNode; color?: string }) {
   return (
-    <div className="flex min-w-[120px] flex-1 flex-col gap-0.5 rounded-xl border border-slate-100 bg-panel px-4 py-3" title={typeof sub === "string" ? sub : undefined}>
+    <div className="flex min-w-[120px] flex-1 flex-col gap-0.5 rounded-2xl border border-edge bg-panel px-4 py-3" title={typeof sub === "string" ? sub : undefined}>
       <span className="text-[12px] text-slate-400">{label}</span>
-      <span className="font-display text-2xl font-semibold tabular-nums" style={{ color: color === ACCENT ? ACCENT : "#F1F5F9" }}>
+      <span className="text-[26px] font-bold leading-tight tracking-tight tabular-nums" style={{ color: color === ACCENT ? ACCENT : "#F1F6FB" }}>
         {value}
       </span>
       {sub && <span className="truncate text-[11.5px] text-slate-400">{sub}</span>}
@@ -158,7 +158,7 @@ export function Stat({ label, value, sub, color }: { label: string; value: React
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; color?: string }) {
   return (
-    <div className="inline-flex flex-wrap rounded-lg border border-slate-100 bg-canvas p-0.5" role="radiogroup">
+    <div className="glass inline-flex flex-wrap rounded-full p-1" role="radiogroup">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -167,7 +167,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "bg-slate-200 text-slate-950" : "text-slate-500 hover:text-slate-800"}`}
+            className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${on ? "bg-sky-100 text-[#04131E]" : "text-slate-500 hover:text-slate-800"}`}
           >
             {o.label}
           </button>
@@ -182,7 +182,7 @@ export function Toggle({ on, onClick, color, children }: { on: boolean; onClick:
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${on ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500 hover:text-slate-800"}`}
+      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors ${on ? "border-sky-400/50 bg-sky-400/15 text-slate-950" : "border-edge bg-glass text-slate-500 hover:text-slate-800"}`}
     >
       <span className="h-2 w-2 rounded-full" style={{ background: on ? color : "#475569" }} />
       {children}
@@ -231,7 +231,7 @@ export function Stacked({ parts, height = 12 }: { parts: { value: number; color:
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{children}</div>;
+  return <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{children}</div>;
 }
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
