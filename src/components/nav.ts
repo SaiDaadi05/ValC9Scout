@@ -47,6 +47,11 @@ export const SECTIONS: NavSection[] = [
     icon: "map",
     pages: [
       {
+        href: "/patterns", title: "Patterns", singleMap: true,
+        filters: ["map", "side"],
+        prompts: (t, m) => [`If ${t} win the opening duel on ${m}, where do they go?`, `How do ${t} rotate on ${m} defense?`, `How do ${t} react after a failed hit?`],
+      },
+      {
         href: "/war-room", title: "War room", singleMap: true,
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t, m) => [`How do ${t} set up on ${m} defense?`, `Draw a counter to their most common ${m} attack.`, "Where do they take first contact?"],

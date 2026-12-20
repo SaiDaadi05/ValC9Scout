@@ -327,3 +327,56 @@ export interface Replay {
   players: Record<string, { name: string; team: string; agent: string | null }>;
   rounds: ReplayRound[];
 }
+
+/** One plain-language pattern from pipeline/patterns.py. */
+export type PatternKind =
+  | "opening" | "first-kill-rotation" | "rotation" | "setup" | "utility" | "retake" | "post-plant" | "vs-opponent" | "economy" | "tempo" | "map-pool";
+
+export interface Finding {
+  id: string;
+  map: string | null;
+  side: Side | null;
+  kind: PatternKind;
+  text: string;
+  /** rounds behind the finding */
+  n: number;
+  rate: number | null;
+  /** comparison value, usually the team's own average */
+  base: number | null;
+  strength: "strong" | "moderate" | "weak";
+}
+
+export interface PatternSideTable {
+  rounds: number;
+  winRate: number;
+  fkShare: number;
+  fkZones?: { zone: string; won: number; lost: number }[];
+  openers?: { player: string; duels: number; won: number }[];
+  firstContact?: number;
+  plants?: Record<string, number>;
+  plantRate?: number;
+  plantTime?: number;
+  afterOpening?: { opening: "win" | "lose"; where: string; n: number; plantRate: number; plants: Record<string, number>; winRate: number }[];
+  defaultShapes?: Record<string, number>;
+  setups?: { setup: string; n: number }[];
+  anchors?: { player: string; region: string; share: number; n: number }[];
+  avgOnSite?: Record<string, number>;
+  rotations?: { where: string; n: number; avgAdded: number; threePlus: number }[];
+  retakes?: Record<string, { n: number; won: number }>;
+  utility?: { agent: string; ability: string; slot: string; rounds: number; rate: number; early: number; winUsed: number; winNot: number | null; zone: string | null }[];
+}
+
+export interface PatternMap {
+  games: number;
+  rounds: number;
+  findings: Finding[];
+  tables: { attacker?: PatternSideTable; defender?: PatternSideTable; opponents: { opp: string; won: boolean; n: number }[] };
+}
+
+export interface TeamPatterns {
+  team: { id: string; name: string };
+  version: number;
+  notes: string;
+  maps: Record<string, PatternMap>;
+  overall: Finding[];
+}
