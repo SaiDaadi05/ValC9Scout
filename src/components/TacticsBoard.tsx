@@ -313,31 +313,15 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
               const x = it.u * 1000;
               const y = it.v * 1000;
               const a = (it.rot * Math.PI) / 180;
-              const hx = x + Math.sin(a) * 48;
-              const hy = y - Math.cos(a) * 48;
+              // facing notch: a small chevron on the ring's edge, pointing the way they face
+              const R = r + 3;
+              const tip = R + (isSel ? 13 : 10);
+              const half = 0.42;
+              const pt = (ang: number, d: number) => `${x + Math.sin(ang) * d},${y - Math.cos(ang) * d}`;
+              const notch = `${pt(a - half, R - 1)} ${pt(a, tip)} ${pt(a + half, R - 1)}`;
               return (
                 <g key={it.id}>
-                  {isSel && (
-                    <>
-                      <line x1={x} y1={y} x2={hx} y2={hy} stroke="#F1F5F9" strokeWidth={2} strokeDasharray="4 4" style={{ pointerEvents: "none" }} />
-                      <circle
-                        cx={hx}
-                        cy={hy}
-                        r={10}
-                        fill="#F1F5F9"
-                        stroke="#0B1120"
-                        strokeWidth={2}
-                        className="cursor-grab"
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          (e.target as Element).setPointerCapture(e.pointerId);
-                          drag.current = { mode: "rotate", id: it.id };
-                        }}
-                      >
-                        <title>Drag to turn</title>
-                      </circle>
-                    </>
-                  )}
+
                   <g
                     className={tool === "move" ? "cursor-move" : ""}
                     onPointerDown={(e) => {
@@ -348,6 +332,23 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
                       drag.current = { mode: "move", id: it.id };
                     }}
                   >
+                    <polygon
+                      points={notch}
+                      fill={isSel ? "#F8FAFC" : color(it.team)}
+                      stroke="#0B1120"
+                      strokeWidth={1.5}
+                      strokeLinejoin="round"
+                      className="cursor-grab"
+                      onPointerDown={(e) => {
+                        if (armed) return;
+                        e.stopPropagation();
+                        (e.target as Element).setPointerCapture(e.pointerId);
+                        setSel(it.id);
+                        drag.current = { mode: "rotate", id: it.id };
+                      }}
+                    >
+                      <title>Drag to turn</title>
+                    </polygon>
                     <circle cx={x} cy={y} r={r + 3} fill="#0B1120" stroke={color(it.team)} strokeWidth={isSel ? 5 : 3} />
                     {src && <image href={src} x={x - r * (it.kind === "agent" ? 1 : 0.75)} y={y - r * (it.kind === "agent" ? 1 : 0.75)} width={r * (it.kind === "agent" ? 2 : 1.5)} height={r * (it.kind === "agent" ? 2 : 1.5)} clipPath={it.kind === "agent" ? "url(#tb-circle)" : undefined} style={{ pointerEvents: "none" }} />}
                   </g>
@@ -379,7 +380,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
           </div>
         ) : (
           <p className="text-[12.5px] text-slate-500">
-            Drag an agent or ability onto the map (or click it, then click the map). Click something on the map to move it, turn it with the white handle or the [ and ] keys, and remove it with Delete. Sizes are approximate. The board is saved per map in this browser.
+            Drag an agent or ability onto the map (or click it, then click the map). Click something on the map to move it, turn it by dragging the small notch on its edge or with the [ and ] keys, and remove it with Delete. Sizes are approximate. The board is saved per map in this browser.
           </p>
         )}
       </div>
