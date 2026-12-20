@@ -275,3 +275,41 @@ export function trail(f: number[], t0: number, t1: number, g: WalkGrid | null, s
   }
   return out;
 }
+
+/**
+ * Area a point can see: rays cast across the field of view until they hit a wall or the radius.
+ * `facing` is in degrees, 0 = up the screen, clockwise. Returns the outline in map units, starting
+ * at the origin for anything narrower than a full circle.
+ */
+export function sight(g: WalkGrid, u: number, v: number, facing: number, fov: number, radius: number): [number, number][] {
+  const n = g.n;
+  const rays = Math.max(24, Math.round(fov * 1.5));
+  const full = fov >= 360;
+  const out: [number, number][] = full ? [] : [[u, v]];
+  const step = 0.4 / n;
+  // start from the nearest open cell so a point placed on a wall line still sees
+  const startCell = nearestOk(g, Math.min(n - 1, Math.max(0, Math.floor(u * n))), Math.min(n - 1, Math.max(0, Math.floor(v * n))));
+  const su = startCell === null ? u : ((startCell % n) + 0.5) / n;
+  const sv = startCell === null ? v : (((startCell / n) | 0) + 0.5) / n;
+  for (let i = 0; i <= rays; i++) {
+    if (full && i === rays) break;
+    const a = ((facing - fov / 2 + (fov * i) / rays) * Math.PI) / 180;
+    const dx = Math.sin(a);
+    const dy = -Math.cos(a);
+    let d = 0;
+    let x = su;
+    let y = sv;
+    while (d < radius) {
+      const nx = su + dx * (d + step);
+      const ny = sv + dy * (d + step);
+      const cx = Math.floor(nx * n);
+      const cy = Math.floor(ny * n);
+      if (cx < 0 || cy < 0 || cx >= n || cy >= n || !g.ok[cy * n + cx]) break;
+      x = nx;
+      y = ny;
+      d += step;
+    }
+    out.push([x, y]);
+  }
+  return out;
+}

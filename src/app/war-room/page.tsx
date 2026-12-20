@@ -12,6 +12,10 @@ import type { TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 import { useMatch } from "@/components/MatchContext";
 import { AgentName, useIcons } from "@/lib/icons";
+import { duelSvg } from "@/components/DuelOverlay";
+import { useMapMeta } from "@/lib/useData";
+import { useWalkGrid } from "@/lib/walk";
+import { zoneOf } from "@/lib/zones";
 
 const SKY: [string, string, string] = ["#0C4A6E", "#38BDF8", "#E0F2FE"];
 
@@ -35,7 +39,7 @@ const PHASES: { key: Phase; label: string; from: number; to: number }[] = [
 ];
 
 /** Legend entries per view: [swatch kind, color, text]. */
-type Swatch = ["dot" | "ring" | "icon", string, string];
+type Swatch = ["dot" | "ring" | "icon" | "line" | "path", string, string];
 
 const ADV_KEY = "scout.advanced";
 
@@ -95,11 +99,51 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
   const sideOk = (s: 0 | 1, ri?: number) => roundOk(ri) && (side === "both" || (side === "attacker" ? s === 0 : s === 1));
   const tOk = (t: number) => t >= ph.from && t < ph.to;
 
+  const { data: meta } = useMapMeta(activeMap || null);
+  const grid = useWalkGrid(activeMap || undefined);
+  // null = start on the busiest place; "*" = everywhere
+  const [zoneSel, setZone] = useState<string | null>(null);
+  const [pathsOn, setPathsOn] = useState(true);
+  const duelBase = useMemo(
+    () => (sp?.duels ?? []).filter((d) => sideOk(d[2], d[0]) && tOk(d[1]) && playerOk(d[5])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sp, side, phase, scope],
+  );
+  const duelZones = useMemo(() => {
+    const c = new Map<string, { n: number; w: number }>();
+    for (const d of duelBase) {
+      if (!d[7]) continue;
+      const z = zoneOf(meta, d[7][0], d[7][1]);
+      const x = c.get(z) ?? { n: 0, w: 0 };
+      x.n++;
+      x.w += d[3];
+      c.set(z, x);
+    }
+    return [...c.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  }, [duelBase, meta]);
+  const zone = zoneSel === "*" ? null : zoneSel ?? duelZones[0]?.[0] ?? null;
+  const duels = useMemo(() => (zone ? duelBase.filter((d) => d[7] && zoneOf(meta, d[7][0], d[7][1]) === zone) : duelBase), [duelBase, zone, meta]);
+  // paths need a zone or a small set, or the map turns into spaghetti
+  const showPaths = pathsOn && duels.length <= 40;
+  const duelEls = useMemo(() => (view === "fk" && mode === "dots" && sp?.duels ? duelSvg(duels, them.names, grid, showPaths) : null), [view, mode, sp, duels, them, grid, showPaths]);
+
   const { layer, legend, count } = useMemo(() => {
     const L = (pts: Pt[]): Layer => ({ id: view, kind: mode, points: pts, color: ACCENT, palette: SKY, opacity: mode === "heat" ? 0.8 : 0.92 });
     const none = { layer: null as Layer | null, legend: [] as Swatch[], count: "" };
     if (!sp) return none;
     const nm = (pid: string) => them.names[pid] ?? "";
+    if (view === "fk" && sp.duels && mode === "dots") {
+      const w = duels.filter((d) => d[3]).length;
+      return {
+        layer: null,
+        legend: [
+          ["line", ACCENT, `They won the duel (${w}): blue dot = their shooter, line = the shot, arrow = the player who died`],
+          ["line", "#E2E8F0", `They lost it (${duels.length - w}): blue ring = their player who died, white dot = the opponent who shot`],
+          ...(showPaths ? ([["path", ACCENT, "Paths: how each player got there in the 10 s before (blue = theirs, dashed white = opponent)"]] as Swatch[]) : []),
+        ] as Swatch[],
+        count: `${duels.length} opening duels${zone ? ` in ${zone}` : ""}`,
+      };
+    }
     if (view === "fk") {
       const pts: Pt[] = [];
       for (const k of sp.kills) if (k[6] && sideOk(k[3], k[8]) && tOk(k[2]) && playerOk(k[5])) pts.push({ u: k[0], v: k[1], r: 8, color: ACCENT, title: `${clock(k[2])} opening kill by ${nm(k[5])} (${title(k[4])})` });
@@ -139,7 +183,7 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
       count: `${k} Operator kills`,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sp, view, side, mode, phase, scope, them, icons]);
+  }, [sp, view, side, mode, phase, scope, them, icons, duels, zone, showPaths]);
 
   const rounds = scope.rounds;
   const atk = rounds.filter((r) => r.side === "attacker");
@@ -218,12 +262,38 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
             <span className="text-[12px] text-slate-400">When in the round</span>
             <Segmented value={phase} onChange={setPhase} options={PHASES.map((p) => ({ value: p.key, label: p.label }))} />
           </div>
-          <MapCanvas map={activeMap} layers={layer && layer.points.length ? [layer] : []} callouts={callouts} />
+          {view === "fk" && duelEls && (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[12px] text-slate-400">Where</span>
+                <button onClick={() => setZone("*")} className={`rounded-md px-2.5 py-1 text-[12.5px] font-medium ${!zone ? "bg-slate-200 text-slate-950" : "bg-canvas text-slate-500 hover:text-slate-800"}`}>
+                  Everywhere
+                </button>
+                {duelZones.map(([z, x]) => (
+                  <button key={z} onClick={() => setZone(z === zone ? "*" : z)} title={`They won ${x.w} of ${x.n}`} className={`rounded-md px-2.5 py-1 text-[12.5px] font-medium ${zone === z ? "bg-sky-400 text-[#0B1120]" : "bg-canvas text-slate-500 hover:text-slate-800"}`}>
+                    {z} <span className="tabular-nums opacity-70">{x.w}–{x.n - x.w}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 text-[12px] text-slate-400">
+                <Toggle on={pathsOn} color={ACCENT} onClick={() => setPathsOn((x) => !x)}>
+                  How they got there
+                </Toggle>
+                {pathsOn && !showPaths && <span>Pick a place or a shorter time to see the paths.</span>}
+                <span className="ml-auto">Numbers = duels won–lost there</span>
+              </div>
+            </div>
+          )}
+          <MapCanvas map={activeMap} layers={layer && layer.points.length ? [layer] : []} callouts={callouts}>
+            {duelEls}
+          </MapCanvas>
           <div className="flex flex-col gap-1.5">
             {legend.map(([k, c, text]) => (
               <span key={text} className="flex items-center gap-2 text-[13px] text-slate-700">
                 {k === "dot" && <span className="h-3 w-3 flex-none rounded-full border border-[#0B1120]" style={{ background: c }} />}
                 {k === "ring" && <span className="h-3 w-3 flex-none rounded-full border-[3px] bg-[#0B1120]" style={{ borderColor: c }} />}
+                {k === "line" && <span className="h-[3px] w-4 flex-none rounded" style={{ background: c }} />}
+                {k === "path" && <span className="w-4 flex-none border-t-2 border-dashed" style={{ borderColor: c }} />}
                 {k === "icon" && <span className="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-slate-200 text-slate-600"><Icon name="spark" size={11} /></span>}
                 {text}
               </span>
@@ -284,7 +354,7 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
             </div>
           </Card>
           <Card>
-            <SectionTitle>Opening duels by zone</SectionTitle>
+            <SectionTitle hint="Click a row to see those duels on the map.">Opening duels by zone</SectionTitle>
             <table className="t">
               <thead>
                 <tr>
@@ -295,7 +365,7 @@ function WarRoom({ them, us, scope }: { them: TeamProfile; us: TeamProfile; scop
               </thead>
               <tbody>
                 {fkZones.map(([z, x]) => (
-                  <tr key={z}>
+                  <tr key={z} onClick={() => { setView("fk"); setMode("dots"); setZone(z); }} className="cursor-pointer hover:bg-slate-50" title="Show these duels on the map">
                     <th className="font-semibold">{z}</th>
                     <td className="tabular-nums text-sky-400">{x.them}</td>
                     <td className="tabular-nums text-slate-500">{x.us}</td>

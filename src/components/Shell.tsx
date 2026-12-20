@@ -9,7 +9,7 @@ import { FilterPanel } from "./FilterPanel";
 import { CoachPanel } from "./CoachPanel";
 import { Icon } from "./ui";
 import { ACCENT, THEM_COLOR, US_COLOR } from "@/lib/format";
-import type { TeamMeta } from "@/lib/types";
+import { DATA_VERSION, type TeamMeta } from "@/lib/types";
 
 function TeamSelect({ value, onChange, teams, label, color }: { value: string; onChange: (v: string) => void; teams: TeamMeta[]; label: string; color: string }) {
   const vct = teams.filter((t) => t.circuit === "vct");
@@ -133,13 +133,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {hasFilters && <FilterPanel page={page} />}
       </aside>
 
-      <main className="min-w-0 flex-1">{children}</main>
+      <main className="min-w-0 flex-1">
+        <StaleData />
+        {children}
+      </main>
 
       {coachOpen && !print && (
         <aside aria-label="Coach AI" className="fixed inset-y-0 right-0 z-40 w-[340px] max-w-[92vw] border-l border-slate-100 bg-panel shadow-2xl 2xl:sticky 2xl:top-0 2xl:h-screen 2xl:shadow-none">
           <CoachPanel page={page} onClose={() => setCoachOpen(false)} />
         </aside>
       )}
+    </div>
+  );
+}
+
+/** Shown when data/generated was built by an older pipeline than this app expects. */
+function StaleData() {
+  const { index } = useMatch();
+  if (!index || (index.dataVersion ?? 1) >= DATA_VERSION) return null;
+  return (
+    <div role="alert" className="mx-6 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-sky-400/40 bg-sky-400/10 px-4 py-3 text-[13.5px] text-slate-800">
+      <b className="text-sky-300">Your data is out of date.</b>
+      <span>Player movement, round replays and duel paths need a rebuild. Stop the app, run</span>
+      <code className="rounded bg-canvas px-1.5 py-0.5 text-[12.5px] text-slate-950">npm run pipeline</code>
+      <span>(about 10 minutes the first time), then start it again.</span>
     </div>
   );
 }

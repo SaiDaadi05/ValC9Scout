@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Page } from "@/components/Page";
 import { Card, SectionTitle, Stacked, Stat } from "@/components/ui";
 import { BUY_COLOR, BUY_LABEL, pct, title } from "@/lib/format";
@@ -8,6 +8,7 @@ import type { Buy, League, RoundRow, TeamProfile } from "@/lib/types";
 import type { Scope } from "@/lib/filters";
 
 const BUYS: Buy[] = ["pistol", "eco", "half", "full"];
+const LETTER: Record<Buy, string> = { pistol: "P", eco: "E", half: "H", full: "F" };
 
 export default function EconomyPage() {
   return (
@@ -59,6 +60,33 @@ function Economy({ us, league, scope, usScope }: { them: TeamProfile; us: TeamPr
     out.push({ label: "Third round of the half", rounds: r3 });
     return out;
   }, [R]);
+  // the round before each round of the same map, to see what they buy next
+  const next = useMemo(() => {
+    const byGame = new Map<string, RoundRow[]>();
+    for (const r of R) byGame.set(r.gid, [...(byGame.get(r.gid) ?? []), r]);
+    const rows = { won: [] as RoundRow[], lost: [] as RoundRow[], lost2: [] as RoundRow[], eco: [] as RoundRow[], fullLost: [] as RoundRow[] };
+    for (const rs of byGame.values()) {
+      const s = [...rs].sort((a, b) => a.rn - b.rn);
+      for (let i = 1; i < s.length; i++) {
+        const r = s[i];
+        const p = s[i - 1];
+        // skip pistols and the first round after the side swap, where money resets
+        if (r.buy === "pistol" || p.rn + 1 !== r.rn || r.rn === 13) continue;
+        (p.won ? rows.won : rows.lost).push(r);
+        if (!p.won && i >= 2 && !s[i - 2].won && s[i - 2].rn + 2 === r.rn) rows.lost2.push(r);
+        if (p.buy === "eco") rows.eco.push(r);
+        if (!p.won && p.buy === "full") rows.fullLost.push(r);
+      }
+    }
+    return [
+      { label: "After a round they won", rounds: rows.won },
+      { label: "After a round they lost", rounds: rows.lost },
+      { label: "After losing two in a row", rounds: rows.lost2 },
+      { label: "After losing a full buy", rounds: rows.fullLost },
+      { label: "After an eco round", rounds: rows.eco },
+    ].filter((x) => x.rounds.length);
+  }, [R]);
+  const [showAll, setShowAll] = useState(false);
   const recent = scope.games.slice(0, 10);
   const orderedGames = useMemo(
     () => recent.map((game) => ({ game, rounds: R.filter((r) => r.gid === game.gid) })).filter((x) => x.rounds.length),
@@ -78,7 +106,7 @@ function Economy({ us, league, scope, usScope }: { them: TeamProfile; us: TeamPr
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
-          <SectionTitle sub="Team loadout at barrier drop: eco under 6,000, half buy under 18,500, full buy above. Rounds 1 and 13 are pistols.">Buy types</SectionTitle>
+          <SectionTitle step="1" hint="How often they make each kind of buy, and how often they win with it, on attack and on defense." sub="Team loadout at barrier drop: eco under 6,000, half buy under 18,500, full buy above. Rounds 1 and 13 are pistols.">Win rate by their buy</SectionTitle>
           <div className="overflow-x-auto">
           <table className="t min-w-[520px]">
             <thead>
@@ -117,11 +145,11 @@ function Economy({ us, league, scope, usScope }: { them: TeamProfile; us: TeamPr
           </div>
         </Card>
         <Card>
-          <SectionTitle sub="Their round win % by their buy (rows) and the opponent's buy (columns)">Buy vs buy</SectionTitle>
+          <SectionTitle step="2" hint="Their win % when their buy (left) meets the opponent's buy (top). Shows if they win anti-ecos and how dangerous their ecos are." sub="A dash means fewer than 5 rounds.">Their buy vs opponent&apos;s buy</SectionTitle>
           <table className="t">
             <thead>
               <tr>
-                <th>Them \ Opp.</th>
+                <th className="whitespace-nowrap text-[12px]">Their buy ↓ · Opp. →</th>
                 {BUYS.filter((b) => b !== "pistol").map((b) => (
                   <th key={b}>{BUY_LABEL[b]}</th>
                 ))}
@@ -144,7 +172,7 @@ function Economy({ us, league, scope, usScope }: { them: TeamProfile; us: TeamPr
       </div>
 
       <Card>
-        <SectionTitle>After the pistol</SectionTitle>
+        <SectionTitle step="3" hint="What they buy in the round after a pistol round, and how those rounds go.">After the pistol round</SectionTitle>
         <div className="grid gap-4 md:grid-cols-3">
           {followUp.map((f) => (
             <div key={f.label} className="flex flex-col gap-2.5 rounded-lg bg-canvas p-3.5">
@@ -167,40 +195,101 @@ function Economy({ us, league, scope, usScope }: { them: TeamProfile; us: TeamPr
       </Card>
 
       <Card>
-        <SectionTitle
-          sub="Each square is a round, shaded by their buy. Bright squares were won, faded ones lost."
-          right={
-            <div className="flex flex-wrap gap-3 text-[12px] text-slate-400">
-              {BUYS.map((b) => (
-                <span key={b} className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: BUY_COLOR[b] }} /> {BUY_LABEL[b]}
-                </span>
+        <SectionTitle step="4" hint="What they bought in the next round after each situation, and how often they won it. Use it to guess their buy before the round starts.">
+          Predict their next buy
+        </SectionTitle>
+        <div className="overflow-x-auto">
+          <table className="t min-w-[560px]">
+            <thead>
+              <tr>
+                <th>Situation (last round)</th>
+                <th>Rounds</th>
+                <th className="w-[45%]">What they bought next</th>
+                <th>Won</th>
+              </tr>
+            </thead>
+            <tbody>
+              {next.map((x) => (
+                <tr key={x.label}>
+                  <th className="font-medium">{x.label}</th>
+                  <td className="tabular-nums text-slate-500">{x.rounds.length}</td>
+                  <td>
+                    <div className="flex flex-col gap-1">
+                      <Stacked parts={BUYS.filter((b) => b !== "pistol").map((b) => ({ label: BUY_LABEL[b], value: x.rounds.filter((r) => r.buy === b).length, color: BUY_COLOR[b] }))} height={10} />
+                      <span className="text-[12px] text-slate-500">
+                        {BUYS.filter((b) => b !== "pistol" && x.rounds.some((r) => r.buy === b))
+                          .map((b) => `${BUY_LABEL[b]} ${pct(x.rounds.filter((r) => r.buy === b).length / Math.max(1, x.rounds.length))}`)
+                          .join(" · ")}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="font-semibold tabular-nums">{pct(wr(x.rounds))}</td>
+                </tr>
               ))}
-            </div>
-          }
-        >
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle step="5" hint="Every round of their last maps. Read along a row to see how they spend after wins and losses: a run of losses followed by Eco means they saved, Half right after a loss means they forced.">
           Recent maps, round by round
         </SectionTitle>
-        <div className="flex flex-col gap-2.5">
-          {orderedGames.map(({ game, rounds }) => (
-            <div key={game.gid} className="grid grid-cols-[180px_1fr] items-center gap-3 text-[13px] max-md:grid-cols-1">
-              <span className="truncate">
-                <span className="font-medium">{title(game.map)}</span> <span className="text-slate-400">vs</span> {game.opp} <span className="text-slate-400">{game.score}–{game.oscore}</span>
-              </span>
-              <div className="flex flex-wrap gap-[3px]">
-                {[...rounds].sort((a, b) => a.rn - b.rn).map((r) => (
-                  <span
-                    key={r.rn}
-                    title={`R${r.rn} ${r.side} · ${BUY_LABEL[r.buy]} vs ${BUY_LABEL[r.obuy]} · ${r.won ? "won" : "lost"}`}
-                    className="flex h-6 w-6 items-center justify-center rounded text-[10px] font-semibold text-white"
-                    style={{ background: BUY_COLOR[r.buy], opacity: r.won ? 1 : 0.3 }}
-                  >
-                    {r.rn}
-                  </span>
-                ))}
-              </div>
-            </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-slate-500">
+          {BUYS.map((b) => (
+            <span key={b} className="flex items-center gap-1.5">
+              <span className="flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-[#0B1120]" style={{ background: BUY_COLOR[b] }}>{LETTER[b]}</span>
+              {BUY_LABEL[b]}
+            </span>
           ))}
+          <span className="flex items-center gap-1.5">
+            <span className="h-4 w-4 rounded border-2 border-slate-400" /> outline = round lost
+          </span>
+        </div>
+        <div className="flex flex-col gap-3">
+          {orderedGames.slice(0, showAll ? 10 : 4).map(({ game, rounds }) => {
+            const sorted = [...rounds].sort((a, b) => a.rn - b.rn);
+            const halves = [sorted.filter((r) => r.rn <= 12), sorted.filter((r) => r.rn > 12 && r.rn <= 24), sorted.filter((r) => r.rn > 24)].filter((h) => h.length);
+            return (
+              <div key={game.gid} className="flex flex-col gap-1.5 rounded-lg bg-canvas px-3 py-2.5">
+                <span className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                  <span className="font-semibold text-slate-900">{title(game.map)}</span>
+                  <span className="text-slate-400">vs</span>
+                  <span>{game.opp}</span>
+                  <span className={`font-display text-[15px] font-semibold tabular-nums ${game.won ? "text-sky-300" : "text-slate-500"}`}>
+                    {game.score}–{game.oscore}
+                  </span>
+                  <span className="text-[12px] text-slate-400">{game.date}</span>
+                </span>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {halves.map((h, hi) => (
+                    <div key={hi} className="flex flex-col gap-1">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                        {hi === 2 ? "Overtime" : `${hi === 0 ? "1st" : "2nd"} half · ${h[0].side === "attacker" ? "attack" : "defense"}`}
+                      </span>
+                      <div className="flex gap-[3px]">
+                        {h.map((r) => (
+                          <span
+                            key={r.rn}
+                            title={`Round ${r.rn}: ${BUY_LABEL[r.buy]} vs ${BUY_LABEL[r.obuy].toLowerCase()}, ${r.won ? "won" : "lost"}`}
+                            className="flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold"
+                            style={r.won ? { background: BUY_COLOR[r.buy], color: "#0B1120" } : { border: `2px solid ${BUY_COLOR[r.buy]}`, color: "#94A3B8" }}
+                          >
+                            {LETTER[r.buy]}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          {orderedGames.length > 4 && (
+            <button onClick={() => setShowAll((x) => !x)} className="self-start rounded-md bg-canvas px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900">
+              {showAll ? "Show fewer maps" : `Show ${Math.min(10, orderedGames.length) - 4} more maps`}
+            </button>
+          )}
         </div>
       </Card>
     </>

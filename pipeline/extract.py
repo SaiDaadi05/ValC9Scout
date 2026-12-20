@@ -179,13 +179,18 @@ def extract(sid: str) -> dict:
                 c = orjson.loads(line)
                 ip = c.get("interpolated")
                 good = ip and c.get("quality") in ("ok", "missing_after", "missing_before")
-                # movement frames around each cast (5 Hz, 1 Hz in VCT Americas 2025) are extra position samples
+                # the caster's position at the cast and the movement frames around it (5 Hz, 1 Hz in
+                # VCT Americas 2025) are extra position samples; a frame far from the cast is still a
+                # real position at its own time
                 gdx = out["games"].get(c.get("game_id"))
                 if gdx is not None:
                     t0 = ts(c["occurred_at"])
+                    sup = gdx.setdefault("trk_sup", [])
+                    if good:
+                        sup.append([round(t0, 2), c["player_id"], round(ip["position"]["x"]), round(ip["position"]["y"])])
                     for fr in (c.get("frame_before"), c.get("frame_after")):
-                        if fr and fr.get("position") and abs(fr.get("offset_ms") or 0) <= 1200:
-                            gdx.setdefault("trk_sup", []).append([round(t0 + fr["offset_ms"] / 1000, 2), c["player_id"], round(fr["position"]["x"]), round(fr["position"]["y"])])
+                        if fr and fr.get("position") and abs(fr.get("offset_ms") or 0) <= 120000:
+                            sup.append([round(t0 + fr["offset_ms"] / 1000, 2), c["player_id"], round(fr["position"]["x"]), round(fr["position"]["y"])])
                 if c.get("in_grid") and c.get("grid_event_id") in cast_ix:
                     row = cast_ix[c["grid_event_id"]]
                     row[3] = c.get("slot")
@@ -204,9 +209,14 @@ def extract(sid: str) -> dict:
     return out
 
 
-def run_one(sid: str) -> str:
+# bump when the extract format changes, so cached extracts from an older version are rebuilt
+EXTRACT_VERSION = 2
+VERSION_FILE = EXTRACT_DIR / "VERSION"
+
+
+def run_one(sid: str, fresh: bool = False) -> str:
     dst = EXTRACT_DIR / f"{sid}.json"
-    if dst.exists():
+    if dst.exists() and not fresh:
         return f"{sid} cached"
     data = extract(sid)
     dst.write_bytes(orjson.dumps(data))
@@ -216,9 +226,15 @@ def run_one(sid: str) -> str:
 def main() -> None:
     EXTRACT_DIR.mkdir(parents=True, exist_ok=True)
     ids = sys.argv[1:] or [s["series_id"] for s in selected_series()]
+    old = VERSION_FILE.read_text().strip() if VERSION_FILE.exists() else "1"
+    fresh = old != str(EXTRACT_VERSION)
+    if fresh:
+        print(f"extract format changed ({old} -> {EXTRACT_VERSION}): rebuilding every series", flush=True)
     with ProcessPoolExecutor(max_workers=os.cpu_count()) as ex:
-        for i, msg in enumerate(ex.map(run_one, ids), 1):
+        for i, msg in enumerate(ex.map(run_one, ids, [fresh] * len(ids)), 1):
             print(f"[{i}/{len(ids)}] {msg}", flush=True)
+    if not sys.argv[1:]:
+        VERSION_FILE.write_text(str(EXTRACT_VERSION))
 
 
 if __name__ == "__main__":

@@ -102,16 +102,20 @@ export function Card({ children, className = "", style, id }: { children: ReactN
 }
 
 /** Card heading. The optional `sub` explainer hides behind an info icon so cards stay quiet. */
-export function SectionTitle({ children, sub, right }: { children: ReactNode; sub?: ReactNode; color?: string; right?: ReactNode }) {
+export function SectionTitle({ children, sub, right, hint, step }: { children: ReactNode; sub?: ReactNode; color?: string; right?: ReactNode; hint?: ReactNode; step?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-      <h2 className="font-display text-[17px] font-semibold uppercase tracking-wide text-slate-900">{children}</h2>
-      {sub && typeof sub === "string" && (
-        <span title={sub} aria-label={sub} className="cursor-help text-slate-400 hover:text-slate-600">
-          <Icon name="info" size={14} />
-        </span>
-      )}
-      {right && <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div>}
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        {step && <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-sky-400/15 px-1.5 font-display text-[13px] font-bold text-sky-300">{step}</span>}
+        <h2 className="font-display text-[17px] font-semibold uppercase tracking-wide text-slate-900">{children}</h2>
+        {sub && typeof sub === "string" && (
+          <span title={sub} aria-label={sub} className="cursor-help text-slate-400 hover:text-slate-600">
+            <Icon name="info" size={14} />
+          </span>
+        )}
+        {right && <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div>}
+      </div>
+      {hint && <p className="text-[13px] leading-snug text-slate-500">{hint}</p>}
     </div>
   );
 }
