@@ -332,7 +332,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
                       drag.current = { mode: "move", id: it.id };
                     }}
                   >
-                    <polygon
+                    {it.kind === "agent" && <polygon
                       points={notch}
                       fill={isSel ? "#F8FAFC" : color(it.team)}
                       stroke="#0B1120"
@@ -348,7 +348,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
                       }}
                     >
                       <title>Drag to turn</title>
-                    </polygon>
+                    </polygon>}
                     <circle cx={x} cy={y} r={r + 3} fill="#0B1120" stroke={color(it.team)} strokeWidth={isSel ? 5 : 3} />
                     {src && <image href={src} x={x - r * (it.kind === "agent" ? 1 : 0.75)} y={y - r * (it.kind === "agent" ? 1 : 0.75)} width={r * (it.kind === "agent" ? 2 : 1.5)} height={r * (it.kind === "agent" ? 2 : 1.5)} clipPath={it.kind === "agent" ? "url(#tb-circle)" : undefined} style={{ pointerEvents: "none" }} />}
                   </g>
@@ -380,7 +380,7 @@ export function TacticsBoard({ map, theirComp, theirName }: { map: string; their
           </div>
         ) : (
           <p className="text-[12.5px] text-slate-500">
-            Drag an agent or ability onto the map (or click it, then click the map). Click something on the map to move it, turn it by dragging the small notch on its edge or with the [ and ] keys, and remove it with Delete. Sizes are approximate. The board is saved per map in this browser.
+            Drag an agent or ability onto the map (or click it, then click the map). Click something on the map to move it, turn an agent by dragging the small notch on its edge, and turn anything with the Facing slider or the [ and ] keys, and remove it with Delete. Sizes are approximate. The board is saved per map in this browser.
           </p>
         )}
       </div>
