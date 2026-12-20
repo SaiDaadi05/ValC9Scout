@@ -84,6 +84,19 @@ function HeatCanvas({ layer }: { layer: Layer }) {
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" style={{ opacity: layer.opacity ?? 0.85, filter: "blur(1.5px)" }} />;
 }
 
+/** Four thin corner brackets that frame a map like a HUD. */
+export function HudCorners() {
+  const c = "pointer-events-none absolute h-5 w-5 border-sky-400";
+  return (
+    <span aria-hidden>
+      <span className={`${c} left-2 top-2 rounded-tl-md border-l-2 border-t-2`} />
+      <span className={`${c} right-2 top-2 rounded-tr-md border-r-2 border-t-2`} />
+      <span className={`${c} bottom-2 left-2 rounded-bl-md border-b-2 border-l-2`} />
+      <span className={`${c} bottom-2 right-2 rounded-br-md border-b-2 border-r-2`} />
+    </span>
+  );
+}
+
 export function MapCanvas({
   map,
   layers = [],
@@ -107,9 +120,10 @@ export function MapCanvas({
 }) {
   const { data: meta, error } = useMapMeta(map);
   return (
-    <div className={`relative aspect-square w-full overflow-hidden rounded-xl ${dark ? "bg-slate-900" : "bg-slate-50"} ${className}`}>
+    <div className={`relative aspect-square w-full overflow-hidden rounded-2xl border border-edge ${dark ? "bg-slate-900" : "map-glow"} ${className}`}>
+      {!dark && <span aria-hidden className="pointer-events-none absolute inset-[7%] rounded-full border border-sky-300/25 shadow-[0_0_80px_rgba(56,189,248,.18),inset_0_0_60px_rgba(56,189,248,.12)]" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mapImage(map)} alt={`${map} minimap`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+      <img src={mapImage(map)} alt={`${map} minimap`} className="absolute inset-0 h-full w-full select-none [filter:sepia(1)_hue-rotate(168deg)_saturate(2.2)_brightness(.8)_drop-shadow(0_0_10px_rgba(56,189,248,.35))]" draggable={false} />
       {error && <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">No map layout for {map}</div>}
       {layers
         .filter((l) => l.kind === "heat" && l.points.length)
@@ -192,6 +206,7 @@ export function MapCanvas({
           ))}
         {children}
       </svg>
+      <HudCorners />
     </div>
   );
 }

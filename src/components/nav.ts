@@ -3,6 +3,9 @@ import type { FilterKey } from "@/lib/filters";
 export interface NavPage {
   href: string;
   title: string;
+  /** short label and icon for the side rail */
+  short?: string;
+  icon: string;
   /** filters this page responds to */
   filters: readonly FilterKey[];
   /** page shows one map at a time, so "All maps" is not offered */
@@ -28,15 +31,15 @@ export const SECTIONS: NavSection[] = [
     icon: "grid",
     pages: [
       {
-        href: "/plan", title: "Game plan", filters: [...MATCH_FILTERS],
+        href: "/plan", icon: "target", short: "Game plan", title: "Game plan", filters: [...MATCH_FILTERS],
         prompts: (t) => [`What should we ban first against ${t}?`, "Which map is our best pick?", `What changed in ${t}'s recent maps?`],
       },
       {
-        href: "/unusual", title: "What's unusual", filters: [],
+        href: "/unusual", icon: "flag", short: "Unusual", title: "What's unusual", filters: [],
         prompts: (t) => [`What is the most exploitable habit of ${t}?`, "Where are they below league average?"],
       },
       {
-        href: "/brief", title: "Brief", filters: [],
+        href: "/brief", icon: "panel", short: "Brief", title: "Brief", filters: [],
         prompts: () => ["Summarize this brief in five bullet points for the players."],
       },
     ],
@@ -47,24 +50,28 @@ export const SECTIONS: NavSection[] = [
     icon: "map",
     pages: [
       {
-        href: "/patterns", title: "Patterns", singleMap: true,
+        href: "/patterns", icon: "grid", short: "Patterns", title: "Patterns", singleMap: true,
         filters: ["map", "side"],
         prompts: (t, m) => [`If ${t} win the opening duel on ${m}, where do they go?`, `How do ${t} rotate on ${m} defense?`, `How do ${t} react after a failed hit?`],
       },
       {
-        href: "/war-room", title: "War room", singleMap: true,
+        href: "/war-room", icon: "map", short: "War room", title: "War room", singleMap: true,
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t, m) => [`How do ${t} set up on ${m} defense?`, `Draw a counter to their most common ${m} attack.`, "Where do they take first contact?"],
       },
       {
-        href: "/utility", title: "Utility",
+        href: "/utility", icon: "layers", short: "Utility", title: "Utility",
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t) => [`Which ${t} utility should we bait out first?`, "When do they use their ultimates on retakes?"],
       },
       {
-        href: "/operator", title: "Operator",
+        href: "/operator", icon: "scope", short: "Operator", title: "Operator",
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS, "player"],
         prompts: (t, m) => [`How do we beat the Operator on ${m}?`, `Does ${t} buy the OP on low buys?`],
+      },
+      {
+        href: "/coach", icon: "pen", short: "Board", title: "Tactic board", singleMap: true, filters: ["map"],
+        prompts: (t, m) => [`Draw a retake for B on ${m} against ${t}.`, `Plan our pistol round on ${m}.`],
       },
     ],
   },
@@ -74,7 +81,7 @@ export const SECTIONS: NavSection[] = [
     icon: "coin",
     pages: [
       {
-        href: "/economy", title: "Economy",
+        href: "/economy", icon: "coin", short: "Economy", title: "Economy",
         filters: ["map", "side", "obuys", "half", ...MATCH_FILTERS],
         prompts: (t) => [`Should we force after losing pistol against ${t}?`, "How do they play their bonus rounds?"],
       },
@@ -86,20 +93,9 @@ export const SECTIONS: NavSection[] = [
     icon: "user",
     pages: [
       {
-        href: "/players", title: "Players",
+        href: "/players", icon: "user", short: "Players", title: "Players",
         filters: ["map", ...ROUND_FILTERS, ...MATCH_FILTERS],
         prompts: (t) => [`Which ${t} player should we target on pistol rounds?`, "Who takes their opening duels?"],
-      },
-    ],
-  },
-  {
-    key: "coach",
-    label: "Coach",
-    icon: "spark",
-    pages: [
-      {
-        href: "/coach", title: "Tactic board", singleMap: true, filters: ["map"],
-        prompts: (t, m) => [`Draw a retake for B on ${m} against ${t}.`, `Plan our pistol round on ${m}.`],
       },
     ],
   },
