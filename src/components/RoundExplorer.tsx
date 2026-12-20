@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MapCanvas } from "./MapCanvas";
-import { FxMark, PlayerMarker, useUnitScale } from "./MapFx";
+import { FxMark, MarkerLegend, PlayerMarker, useUnitScale } from "./MapFx";
 import { Card, Icon, SectionTitle, Segmented, Toggle } from "./ui";
 import { useReplay } from "@/lib/useData";
 import { AbilityName, AgentName, useIcons } from "@/lib/icons";
@@ -117,6 +117,7 @@ export function RoundExplorer({ them, map, scope }: { them: TeamProfile; us: Tea
       }
     }
     const trk = round.trk ?? {};
+    const under = out.length; // last-seen markers go below everyone who is moving
     for (const pid of Object.keys(rep.players)) {
       const f = trk[pid];
       const died = deadAt.get(pid);
@@ -133,7 +134,11 @@ export function RoundExplorer({ them, map, scope }: { them: TeamProfile; us: Tea
       const p = posAt(f, t, grid);
       if (!p) continue;
       const agent = rep.players[pid]?.agent;
-      out.push(<PlayerMarker key={`p${pid}`} u={p.u} v={p.v} color={col(pid)} icon={icons.agent(agent)} faded={p.gap > 3} label={show.names ? nm(pid) : undefined} title={`${nm(pid)} (${title(agent)})${p.gap > 3 ? ", reconstructed" : ""}`} />);
+      const ghost = !!p.held && p.gap > 3;
+      const note = ghost && p.seen !== undefined ? `, last seen here at ${clock(p.seen)}` : p.gap > 3 ? ", estimated path" : "";
+      const mk = <PlayerMarker key={`p${pid}`} u={p.u} v={p.v} color={col(pid)} icon={icons.agent(agent)} faded={p.gap > 3} ghost={ghost} label={show.names ? nm(pid) : undefined} title={`${nm(pid)} (${title(agent)})${note}`} />;
+      if (ghost) out.splice(under, 0, mk);
+      else out.push(mk);
     }
     return out;
   }, [rep, round, base, t, show, icons, grid, scale, tid]);
@@ -203,6 +208,7 @@ export function RoundExplorer({ them, map, scope }: { them: TeamProfile; us: Tea
               <MapCanvas map={map} callouts showSites>
                 {svg}
               </MapCanvas>
+              {show.moves && hasMoves && <MarkerLegend />}
               {!hasMoves && <span className="text-[12px] text-slate-400">This data was built before movement was added. Run the pipeline again to see players move.</span>}
               <div className="flex items-center gap-3">
                 <button onClick={() => { if (t >= round.dur) setT(0); setPlaying((p) => !p); }} className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-sky-400 text-[#0B1120]" aria-label={playing ? "Pause" : "Play"}>

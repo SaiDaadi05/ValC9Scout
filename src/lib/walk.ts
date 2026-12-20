@@ -221,7 +221,14 @@ export interface TrackPos {
   v: number;
   /** seconds to the nearest real sample: 0 = seen there, larger = reconstructed */
   gap: number;
+  /** waiting at the last recorded spot: the feed has no position yet and they haven't started moving */
+  held?: boolean;
+  /** time of the last real sample before t */
+  seen?: number;
 }
+
+/** Running speed in minimap units per second (about 6.75 m/s on a 130 m map). */
+const RUN = 0.05;
 
 /**
  * Where a player was at time t, from their samples. Between samples the player is moved at an even
@@ -234,7 +241,7 @@ export function posAt(f: number[], t: number, g: WalkGrid | null, hold = true): 
   const [t0, u0, v0] = at(f, 0);
   if (t <= t0) return hold || t0 - t < 0.5 ? { u: u0, v: v0, gap: t0 - t } : null;
   const [tl, ul, vl] = at(f, k - 1);
-  if (t >= tl) return hold ? { u: ul, v: vl, gap: t - tl } : t - tl < 0.5 ? { u: ul, v: vl, gap: 0 } : null;
+  if (t >= tl) return hold ? { u: ul, v: vl, gap: t - tl, held: true, seen: tl } : t - tl < 0.5 ? { u: ul, v: vl, gap: 0 } : null;
   let lo = 0;
   let hi = k - 1;
   while (hi - lo > 1) {
@@ -244,26 +251,30 @@ export function posAt(f: number[], t: number, g: WalkGrid | null, hold = true): 
   }
   const [ta, ua, va] = at(f, lo);
   const [tb, ub, vb] = at(f, hi);
-  const frac = (t - ta) / Math.max(0.01, tb - ta);
   const gap = Math.min(t - ta, tb - t);
   const path = g && tb - ta > 0.6 ? route(g, [ua, va], [ub, vb]) : null;
-  if (!path || path.length <= 2) return { u: ua + (ub - ua) * frac, v: va + (vb - va) * frac, gap };
+  const pts: [number, number][] = path && path.length > 2 ? path : [[ua, va], [ub, vb]];
   const seg: number[] = [];
   let tot = 0;
-  for (let i = 1; i < path.length; i++) {
-    const d = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     seg.push(d);
     tot += d;
   }
+  // The feed says nothing about when inside the gap they moved. Keep them where they were last seen
+  // and start moving only when they must, at running speed, to reach the next sighting in time.
+  const go = Math.max(ta, tb - tot / RUN);
+  if (t < go) return { u: ua, v: va, gap, held: true, seen: ta };
+  const frac = (t - go) / Math.max(0.01, tb - go);
   let want = tot * frac;
   for (let i = 0; i < seg.length; i++) {
     if (want <= seg[i] || i === seg.length - 1) {
       const q = seg[i] ? Math.min(1, want / seg[i]) : 0;
-      return { u: path[i][0] + (path[i + 1][0] - path[i][0]) * q, v: path[i][1] + (path[i + 1][1] - path[i][1]) * q, gap };
+      return { u: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * q, v: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * q, gap, seen: ta };
     }
     want -= seg[i];
   }
-  return { u: ub, v: vb, gap };
+  return { u: ub, v: vb, gap, seen: ta };
 }
 
 /** Path drawn by a player between t0 and t1, following walls when a grid is given. */

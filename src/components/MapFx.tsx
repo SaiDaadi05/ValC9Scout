@@ -76,6 +76,7 @@ export function PlayerMarker({
   label,
   dead,
   faded,
+  ghost,
   size = 30,
   title,
 }: {
@@ -87,6 +88,8 @@ export function PlayerMarker({
   dead?: boolean;
   /** position is reconstructed far from a real sample */
   faded?: boolean;
+  /** no position for a while: drawn faintly at the last recorded spot */
+  ghost?: boolean;
   size?: number;
   title?: string;
 }) {
@@ -103,15 +106,34 @@ export function PlayerMarker({
   }
   const r = size / 2;
   return (
-    <g opacity={faded ? 0.6 : 1}>
+    <g opacity={ghost ? 0.38 : faded ? 0.65 : 1}>
       {title && <title>{title}</title>}
-      <circle cx={x} cy={y} r={r + 2} fill="#0B1120" stroke={color} strokeWidth={4} strokeDasharray={faded ? "5 4" : undefined} />
-      {icon && <image href={icon} x={x - r} y={y - r} width={size} height={size} clipPath="circle()" style={{ pointerEvents: "none" }} />}
+      <circle cx={x} cy={y} r={r + 2} fill="#0B1120" stroke={color} strokeWidth={ghost ? 2.5 : 4} strokeDasharray={ghost ? "2 5" : faded ? "7 4" : undefined} />
+      {icon && <image href={icon} x={x - r} y={y - r} width={size} height={size} clipPath="circle()" style={{ pointerEvents: "none", filter: ghost ? "grayscale(1)" : undefined }} />}
       {label && (
         <text x={x} y={y + r + 17} textAnchor="middle" fontSize={15} fontWeight={700} fill="#F1F5F9" stroke="#0B1120" strokeWidth={4} paintOrder="stroke">
           {label}
         </text>
       )}
     </g>
+  );
+}
+
+/** Key for the three marker styles used when movement is rebuilt from sparse samples. */
+export function MarkerLegend({ color = "#38BDF8" }: { color?: string }) {
+  const item = (dash: string | undefined, op: number, w: number, text: string, tip: string) => (
+    <span className="flex items-center gap-1.5" title={tip}>
+      <svg width={16} height={16} viewBox="0 0 16 16" opacity={op}>
+        <circle cx={8} cy={8} r={6} fill="#0B1120" stroke={color} strokeWidth={w} strokeDasharray={dash} />
+      </svg>
+      {text}
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-400">
+      {item(undefined, 1, 2.2, "Recorded", "Within 3 seconds of a position the match feed recorded")}
+      {item("3 2", 0.65, 2.2, "Estimated path", "Moving at running speed toward their next recorded position")}
+      {item("1 2.5", 0.45, 1.6, "Last seen", "No position recorded yet: shown where they were last seen, until they have to move")}
+    </div>
   );
 }
