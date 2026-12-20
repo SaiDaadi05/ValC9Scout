@@ -54,6 +54,16 @@ npm run dev                 # http://localhost:3000
 
 Set `STL_DATA_DIR` if the data repo lives elsewhere.
 
+### Ask AI
+
+The Ask AI panel calls Claude (`claude-opus-5-5`) from the app's own server. Give it a key once, then restart `npm run dev`:
+
+```bash
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env.local   # or sign in with `ant auth login`
+```
+
+Optional: `COACH_EFFORT` (`low`, `medium` default, `high`) trades answer depth for speed; `COACH_MODEL` picks another model.
+
 If the page looks unstyled or panels overlap after a `git pull`, stop the dev server, run `rm -rf .next`, and start it again.
 
 ## How it works
@@ -63,5 +73,6 @@ If the page looks unstyled or panels overlap after a `git pull`, stop the dev se
 - `pipeline/geometry.py` uses those minimaps, turned so attackers spawn at the bottom and defenders at the top; if they could not be downloaded it falls back to drawing every map from player positions (there are no map images in the data), rotates it the same way and finds bomb sites by clustering plant positions. Site letters are inferred left to right; override them in `pipeline/common.py` (`SITE_ORDER`).
 - `pipeline/aggregate.py` builds per-team profiles, league baselines and round replays in `data/generated/`. Every map point, cast and per-player round line carries its round index, so the app can recount everything under any filter. It also writes player movement per round (`tracks/{team}-{map}.json` and inside each replay). The feed has no continuous movement stream: positions come from game events and from the frames around ability casts, so the app fills the gaps along walkable paths and marks estimated positions. Ability durations in the replay are approximate (`src/lib/abilityFx.ts`). Rebuild the data after pulling this version (`npm run pipeline`).
 - The Next.js app (`src/`) reads those files through `/api/data/...`.
+- Ask AI (`src/app/api/coach/route.ts`, `src/lib/coach/`) gives Claude tools over those same aggregates only (team overview, round stats with every filter, opening duel to site, players, utility, Operator, economy, league comparison, head to head, team patterns, map callouts, draw a plan). Raw GRID data never leaves the machine except as the small summaries a tool returns. Drawn plans open on the tactics board.
 
 Buy types use team loadout value at barrier drop: eco under 6,000, half buy under 18,500, full buy above.
